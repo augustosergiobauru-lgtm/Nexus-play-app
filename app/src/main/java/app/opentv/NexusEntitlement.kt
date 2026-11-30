@@ -16,7 +16,7 @@ class NexusEntitlement(private val projectUrl: String, private val publishableKe
             .addQueryParameter("select", "id,subscriptions!inner(id)")
             .addQueryParameter("auth_user_id", "eq.${session.userId}")
             .addQueryParameter("status", "eq.active")
-            .addQueryParameter("subscriptions.status", "eq.active")
+            .addQueryParameter("subscriptions.status", "in.(active,trialing)")
             .addQueryParameter("subscriptions.starts_at", "lte.now")
             .addQueryParameter("subscriptions.expires_at", "gt.now")
             .addQueryParameter("limit", "1")
