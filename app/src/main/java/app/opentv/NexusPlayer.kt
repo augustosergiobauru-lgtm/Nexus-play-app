@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,13 +49,27 @@ fun NexusPlayer(authorizedUrl: String, modifier: Modifier = Modifier, resumePosi
         session.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         onDispose { lifecycle.removeObserver(observer); session.release() }
     }
-    // Apply to the shared Compose view so this covers both engines and mini/fullscreen.
-    val playbackView = LocalView.current
-    val keepAwake = session.error == null && (session.playing || session.buffering)
-    DisposableEffect(playbackView, keepAwake) {
-        val previous = playbackView.keepScreenOn
-        playbackView.keepScreenOn = previous || keepAwake
-        onDispose { playbackView.keepScreenOn = previous }
+    // Own the Activity window flag for the visible player, independently of engine events.
+    // A shared Compose view can have keepScreenOn overwritten by descendant views (PlayerView).
+    // Keep the lease across buffering, controls hiding and Exo/VLC surface replacement.
+    val window = remember(context) { context.playbackActivity()?.window }
+    DisposableEffect(window, session, lifecycle) {
+        var release: (() -> Unit)? = null
+        fun update() {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                if (release == null && window != null) release = PlaybackScreenAwake.acquire(window)
+            } else {
+                release?.invoke()
+                release = null
+            }
+        }
+        val observer = LifecycleEventObserver { _, _ -> update() }
+        lifecycle.addObserver(observer)
+        update()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            release?.invoke()
+        }
     }
     var panel by remember { mutableStateOf<String?>(null) }
     var controls by remember(authorizedUrl) { mutableStateOf(true) }
@@ -162,4 +175,34 @@ fun NexusPlayer(authorizedUrl: String, modifier: Modifier = Modifier, resumePosi
 private fun timeLabel(ms: Long): String {
     val seconds = ms / 1000
     return "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+private tailrec fun android.content.Context.playbackActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.playbackActivity()
+    else -> null
+}
+
+/** Main-thread leases prevent an outgoing mini/fullscreen player clearing its replacement. */
+internal object PlaybackScreenAwake {
+    private class Lease(var owners: Int, val wasEnabled: Boolean)
+    private val leases = java.util.WeakHashMap<android.view.Window, Lease>()
+
+    fun acquire(window: android.view.Window): () -> Unit {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val lease = leases.getOrPut(window) { Lease(0, window.attributes.flags and flag != 0) }
+        lease.owners++
+        window.addFlags(flag)
+        var released = false
+        return {
+            if (!released) {
+                released = true
+                lease.owners--
+                if (lease.owners == 0) {
+                    leases.remove(window)
+                    if (!lease.wasEnabled) window.clearFlags(flag)
+                }
+            }
+        }
+    }
 }
