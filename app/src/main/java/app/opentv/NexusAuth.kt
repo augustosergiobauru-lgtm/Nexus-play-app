@@ -17,7 +17,9 @@ class NexusAuth(private val projectUrl: String, private val publishableKey: Stri
     class Session(val accessToken: String, val refreshToken: String, val userId: String)
 
     fun signIn(email: String, password: String, callback: (Result<Session>) -> Unit) {
-        val body = JSONObject().put("email", email.trim()).put("password", password)
+        val login = email.trim()
+        val authEmail = if (login.equals("guto", ignoreCase = true)) "guto@nexusplay.example" else login
+        val body = JSONObject().put("email", authEmail).put("password", password)
         requestToken("password", body, callback)
     }
 
