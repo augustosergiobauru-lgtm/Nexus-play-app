@@ -44,8 +44,8 @@ fun NexusLoginScreen(
                 Text("NEXUS PLAY", color = gold, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                 Text("Entre na sua conta", color = Color.White)
                 OutlinedTextField(value = email, onValueChange = { email = it },
-                    label = { Text("E-mail") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    label = { Text("Login") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth(), enabled = !loading)
                 OutlinedTextField(value = password, onValueChange = { password = it },
                     label = { Text("Senha") }, singleLine = true,
