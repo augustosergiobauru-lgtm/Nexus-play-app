@@ -19,9 +19,9 @@ class NexusWatchHistory(context: Context, userId: String) {
     }.getOrDefault(emptyList())
 
     @Synchronized
-    fun record(id: String, title: String, positionMs: Long) {
+    fun record(id: String, title: String, positionMs: Long, updatedAt: Long = System.currentTimeMillis()) {
         require(id.isNotBlank())
-        val entries = (listOf(Entry(id, title, positionMs.coerceAtLeast(0), System.currentTimeMillis())) +
+        val entries = (listOf(Entry(id, title, positionMs.coerceAtLeast(0), updatedAt)) +
             recent().filterNot { it.id == id }).take(100)
         val rows = JSONArray()
         entries.forEach { entry ->

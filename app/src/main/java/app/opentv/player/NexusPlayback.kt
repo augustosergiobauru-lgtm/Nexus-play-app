@@ -27,6 +27,7 @@ internal class NexusPlayback(
     private val url: String,
     startPosition: Long,
     private val live: Boolean,
+    initialMuted: Boolean = false,
     private val onProgress: (Long) -> Unit,
 ) {
     data class Track(val id: Int, val label: String)
@@ -50,9 +51,9 @@ internal class NexusPlayback(
         private set
     var seekable by mutableStateOf(false)
         private set
-    var muted by mutableStateOf(false)
+    var muted by mutableStateOf(initialMuted)
         private set
-    var volume by mutableStateOf(1f)
+    var volume by mutableStateOf(if (initialMuted) 0f else 1f)
         private set
     private var lastAudibleVolume = 1f
     var videoTracks by mutableStateOf(emptyList<Track>())

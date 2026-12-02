@@ -12,6 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "app.opentv"
+        manifestPlaceholders["nexusAppLabel"] = "@string/app_name"
         minSdk = 23
         targetSdk = 35
         versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()?.let { 22 + it } ?: 22
@@ -62,7 +63,9 @@ android {
                 }
         }
         debug {
-            applicationIdSuffix = ".debug"
+            val preview = providers.environmentVariable("NEXUS_PREVIEW").orNull == "true"
+            applicationIdSuffix = if (preview) ".nexuspreview" else ".debug"
+            if (preview) manifestPlaceholders["nexusAppLabel"] = "Nexus Play Teste"
             if (providers.environmentVariable("KEYSTORE_PATH").orNull != null) {
                 signingConfig = signingConfigs.getByName("upload")
             }

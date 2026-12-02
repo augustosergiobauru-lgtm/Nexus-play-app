@@ -105,6 +105,18 @@ fun NexusHomeScreen(
     var playbackBusy by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var playbackCall by remember { mutableStateOf<okhttp3.Call?>(null) }
+    var replayCall by remember { mutableStateOf<okhttp3.Call?>(null) }
+    val liveGuide = remember { NexusSupabase.liveGuide() }
+    var guidePrograms by remember { mutableStateOf(emptyList<NexusLiveGuide.Programme>()) }
+    var guideLoading by remember { mutableStateOf(false) }
+    var guideRefresh by remember { mutableIntStateOf(0) }
+    var replayUrl by remember { mutableStateOf<String?>(null) }
+    var replayItem by remember { mutableStateOf<NexusCatalog.Item?>(null) }
+    var multiCount by remember { mutableIntStateOf(0) }
+    var multiSlots by remember { mutableStateOf<List<NexusLiveSlot?>>(emptyList()) }
+    var multiBusy by remember { mutableStateOf(false) }
+    var multiCall by remember { mutableStateOf<okhttp3.Call?>(null) }
+    var multiGeneration by remember { mutableIntStateOf(0) }
 
     var loading by remember { mutableStateOf(false) }
     var catalogGeneration by remember { mutableStateOf(0) }
@@ -113,7 +125,7 @@ fun NexusHomeScreen(
     val active = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
     DisposableEffect(Unit) {
         active.set(true)
-        onDispose { active.set(false); playbackCall?.cancel() }
+        onDispose { active.set(false); playbackCall?.cancel(); multiCall?.cancel(); replayCall?.cancel() }
     }
     var liveExpanded by remember { mutableStateOf(false) }
     var requestedLiveId by remember { mutableStateOf<String?>(null) }
@@ -129,13 +141,20 @@ fun NexusHomeScreen(
         playbackBusy = false
         playingItem = null
         playbackUrl = null
+        replayUrl = null
+        replayItem = null
+        replayCall?.cancel()
+        multiGeneration++
+        multiCall?.cancel()
+        multiCount = 0
+        multiSlots = emptyList()
         requestedLiveId = null
         liveExpanded = false
     }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, session.userId) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) { lockAdult(); parentalDialog = false }
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !app.opentv.core.PipState.inPip.value) { lockAdult(); parentalDialog = false }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -182,6 +201,79 @@ fun NexusHomeScreen(
             liveExpanded = false
             playbackBusy = false
             playbackError = "Não foi possível identificar ou autorizar este aparelho."
+        }
+    }
+    fun startMulti(count: Int) {
+        multiGeneration++
+        multiCall?.cancel()
+        multiBusy = false
+        multiCount = count
+        multiSlots = List(count) { index ->
+            if (index == 0 && playingItem?.type == "live" && playbackUrl != null) NexusLiveSlot(playingItem!!, playbackUrl!!) else null
+        }
+        liveExpanded = false
+    }
+    fun stopMulti() {
+        multiGeneration++
+        multiCall?.cancel()
+        multiBusy = false
+        multiCount = 0
+        multiSlots = emptyList()
+    }
+    fun selectMulti(index: Int, item: NexusCatalog.Item) {
+        if (!allowed(item)) { parentalDialog = true; return }
+        multiCall?.cancel()
+        val generation = ++multiGeneration
+        multiBusy = true
+        multiCall = playbackAccess.resolve(session, item.id, NexusInstallation.identifier(context)) { result ->
+            handler.post {
+                if (active.get() && multiCount > index && generation == multiGeneration) {
+                    multiBusy = false
+                    result.fold(onSuccess = { url ->
+                        multiSlots = multiSlots.toMutableList().also { it[index] = NexusLiveSlot(item, url) }
+                    }, onFailure = { playbackError = "Não foi possível autorizar este canal na tela dividida." })
+                }
+            }
+        }
+    }
+    val guideId = playingItem?.takeIf { it.type == "live" && playbackUrl != null && requestedLiveId == it.id }?.id
+    LaunchedEffect(guideId) {
+        while (guideId != null) {
+            kotlinx.coroutines.delay(60_000L)
+            guideRefresh++
+        }
+    }
+    DisposableEffect(session, guideId, guideRefresh) {
+        val alive = java.util.concurrent.atomic.AtomicBoolean(true)
+        guidePrograms = emptyList()
+        guideLoading = guideId != null
+        val call = guideId?.let { id ->
+            liveGuide.guide(session, id, NexusInstallation.identifier(context)) { result ->
+                handler.post {
+                    if (alive.get()) {
+                        guideLoading = false
+                        guidePrograms = result.getOrDefault(emptyList())
+                    }
+                }
+            }
+        }
+        onDispose { alive.set(false); call?.cancel() }
+    }
+    fun replay(programme: NexusLiveGuide.Programme) {
+        val channel = playingItem ?: return
+        replayCall?.cancel()
+        playbackError = null
+        playbackBusy = true
+        replayCall = liveGuide.replay(session, channel.id, NexusInstallation.identifier(context), programme) { result ->
+            handler.post {
+                if (active.get() && playingItem?.id == channel.id) {
+                    playbackBusy = false
+                    result.fold(onSuccess = { url ->
+                        replayItem = channel.copy(title = programme.title, type = "replay")
+                        replayUrl = url
+                    }, onFailure = { playbackError = "Este programa não está disponível para replay." })
+                }
+            }
         }
     }
     var catalogCall by remember { mutableStateOf<okhttp3.Call?>(null) }
@@ -250,6 +342,13 @@ fun NexusHomeScreen(
     val currentPlayback = playingItem
     val currentUrl = playbackUrl
     val livePlayback = currentPlayback?.type?.lowercase() in setOf("live", "channel", "tv")
+    if (replayItem != null && replayUrl != null) {
+        NexusPlaybackScreen(session, replayItem!!, replayUrl!!) {
+            replayUrl = null
+            replayItem = null
+        }
+        return
+    }
     if (currentPlayback != null && currentUrl != null && !livePlayback) {
         androidx.activity.compose.BackHandler { playingItem = null; playbackUrl = null }
         NexusPlaybackScreen(session, currentPlayback, currentUrl) {
@@ -278,11 +377,17 @@ fun NexusHomeScreen(
             playbackUrl = null
             requestedLiveId = null
             liveExpanded = false
+            stopMulti()
         }
     }
     androidx.activity.compose.BackHandler(enabled = showLive && liveExpanded) { liveExpanded = false }
     NexusLiveImmersive(showLive && liveExpanded)
     if (selected == 1) {
+        val inPip by app.opentv.core.PipState.inPip.collectAsState()
+        if (inPip && showLive) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) { liveVideo() }
+            return
+        }
         NexusLiveScreen(
             categories = liveCategories.filter { adultUnlocked || !NexusContentPolicy.isAdult(it.name) }, categoryId = liveCategoryId,
             onCategory = { liveCategoryId = it }, query = query, onQuery = { query = it },
@@ -296,7 +401,10 @@ fun NexusHomeScreen(
             onMore = { loadPage() }, onPlay = { play(it) },
             onBack = { selected = 0; query = "" }, expanded = showLive && liveExpanded,
             sortOrder = liveSort, onSort = { liveSort = it }, onParental = { parentalDialog = true },
-            onExpand = { liveExpanded = !liveExpanded }, video = { liveVideo() }
+            onExpand = { liveExpanded = !liveExpanded }, video = { if (multiCount == 0) liveVideo() },
+            programmes = guidePrograms, guideLoading = guideLoading, onReplay = { replay(it) },
+            multiCount = multiCount, multiSlots = multiSlots, multiBusy = multiBusy,
+            onStartMulti = { startMulti(it) }, onStopMulti = { stopMulti() }, onPickMulti = { index, item -> selectMulti(index, item) }
         )
         return
     }
