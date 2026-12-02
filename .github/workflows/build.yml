@@ -34,12 +34,14 @@ jobs:
         run: ./gradlew test --stacktrace
 
       - name: Assemble debug APK
+        env:
+          NEXUS_PREVIEW: 'true'
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: nexus-play-debug-apk
+          name: nexus-play-preview-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
