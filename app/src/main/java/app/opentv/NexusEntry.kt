@@ -22,7 +22,11 @@ fun NexusEntry() {
     var restoring by remember { mutableStateOf(true) }
     var restoreError by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
-    fun signOut() { store.clear(); session = null }
+    fun signOut() {
+        session?.let { NexusAgendaReminders.deactivate(context, it.userId) }
+        store.clear()
+        session = null
+    }
     // Keep phones upright for sign-in and switch immediately after authentication.
     // TVs always remain in landscape, including on the login screen.
     val activity = remember(context) {
