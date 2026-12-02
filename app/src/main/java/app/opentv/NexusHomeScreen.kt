@@ -154,7 +154,10 @@ fun NexusHomeScreen(
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, session.userId) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !app.opentv.core.PipState.inPip.value) { lockAdult(); parentalDialog = false }
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !app.opentv.core.PipState.keepsPlayback) {
+                if (adultUnlocked) lockAdult()
+                parentalDialog = false
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -384,10 +387,6 @@ fun NexusHomeScreen(
     NexusLiveImmersive(showLive && liveExpanded)
     if (selected == 1) {
         val inPip by app.opentv.core.PipState.inPip.collectAsState()
-        if (inPip && showLive) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) { liveVideo() }
-            return
-        }
         NexusLiveScreen(
             categories = liveCategories.filter { adultUnlocked || !NexusContentPolicy.isAdult(it.name) }, categoryId = liveCategoryId,
             onCategory = { liveCategoryId = it }, query = query, onQuery = { query = it },
@@ -404,7 +403,8 @@ fun NexusHomeScreen(
             onExpand = { liveExpanded = !liveExpanded }, video = { if (multiCount == 0) liveVideo() },
             programmes = guidePrograms, guideLoading = guideLoading, onReplay = { replay(it) },
             multiCount = multiCount, multiSlots = multiSlots, multiBusy = multiBusy,
-            onStartMulti = { startMulti(it) }, onStopMulti = { stopMulti() }, onPickMulti = { index, item -> selectMulti(index, item) }
+            onStartMulti = { startMulti(it) }, onStopMulti = { stopMulti() }, onPickMulti = { index, item -> selectMulti(index, item) },
+            inPip = inPip && showLive
         )
         return
     }
