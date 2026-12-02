@@ -38,7 +38,12 @@ internal fun NexusLiveScreen(
     error: String?, loading: Boolean, more: Boolean, onMore: () -> Unit,
     onPlay: (NexusCatalog.Item) -> Unit, onBack: () -> Unit,
     sortOrder: String, onSort: (String) -> Unit, onParental: () -> Unit,
-    expanded: Boolean, onExpand: () -> Unit, video: @Composable () -> Unit
+    expanded: Boolean, onExpand: () -> Unit, video: @Composable () -> Unit,
+    programmes: List<NexusLiveGuide.Programme>, guideLoading: Boolean,
+    onReplay: (NexusLiveGuide.Programme) -> Unit,
+    multiCount: Int, multiSlots: List<NexusLiveSlot?>, multiBusy: Boolean,
+    onStartMulti: (Int) -> Unit, onStopMulti: () -> Unit,
+    onPickMulti: (Int, NexusCatalog.Item) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val history = remember(userId) { NexusWatchHistory(context, userId) }
@@ -50,6 +55,7 @@ internal fun NexusLiveScreen(
     var grid by remember { mutableStateOf(true) }
     var sortMenu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var replayMenu by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf("") }
     LaunchedEffect(userId, selectedId) {
         while (true) {
@@ -82,16 +88,28 @@ internal fun NexusLiveScreen(
         }
         onDispose { alive.set(false); call?.cancel() }
     }
-    BackHandler { if (expanded) onExpand() else onBack() }
+    val nowSeconds = System.currentTimeMillis() / 1000
+    val currentProgramme = programmes.firstOrNull { it.start <= nowSeconds && it.end > nowSeconds }
+    val pastProgrammes = programmes.filter { it.archive && it.end <= nowSeconds && it.start >= nowSeconds - 7 * 86400 }
+    val pipOwner = context.playbackActivity() as? MainActivity
+    BackHandler(enabled = multiCount == 0) { if (expanded) onExpand() else onBack() }
     MaterialTheme(colorScheme = darkColorScheme(primary = LiveGold, onPrimary = Color.Black, surface = LivePanel, background = Color.Black)) {
-        if (expanded) {
+        if (multiCount > 0) {
+            NexusMultiScreen(userId, multiSlots, channels, categories, categoryId, onCategory, more, onMore,
+                multiBusy, error, onPickMulti, onStopMulti)
+        } else if (expanded) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 video()
                 IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.TopStart)) {
                     Icon(Icons.Default.ArrowBack, "Voltar ao mini player", tint = LiveGold)
                 }
-                IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.TopEnd)) {
-                    Icon(Icons.Default.FullscreenExit, "Sair da tela cheia", tint = LiveGold)
+                Row(Modifier.align(Alignment.TopEnd)) {
+                    if (pipOwner?.pipSupported() == true) IconButton(onClick = pipOwner::enterPipNow) {
+                        Icon(Icons.Default.PictureInPictureAlt, "Janela flutuante", tint = LiveGold)
+                    }
+                    IconButton(onClick = onExpand) {
+                        Icon(Icons.Default.FullscreenExit, "Sair da tela cheia", tint = LiveGold)
+                    }
                 }
             }
         } else Column(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding()) {
@@ -173,17 +191,50 @@ internal fun NexusLiveScreen(
                 }
                 Column(Modifier.weight(0.30f).fillMaxHeight().background(Color(0xFF0C0C0C)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(clock, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-                        video()
-                        if (title == null) Text("Selecione um canal", color = Color.Gray, fontSize = 12.sp)
-                        if (title != null) IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.BottomEnd).size(32.dp)) { Icon(Icons.Default.Fullscreen, "Tela cheia", tint = Color.White, modifier = Modifier.size(18.dp)) }
-                        if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = LiveGold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(0.64f).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+                            video()
+                            if (title == null) Text("Selecione um canal", color = Color.Gray, fontSize = 12.sp)
+                            if (title != null) IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.BottomEnd).size(32.dp)) { Icon(Icons.Default.Fullscreen, "Tela cheia", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = LiveGold)
+                        }
+                        Column(Modifier.weight(0.36f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("No ar", color = LiveGold, fontSize = 12.sp)
+                            Text(if (guideLoading) "Carregando…" else currentProgramme?.title ?: "Programação indisponível",
+                                color = Color.White, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            currentProgramme?.let {
+                                val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                Text("${format.format(java.util.Date(it.start * 1000))}–${format.format(java.util.Date(it.end * 1000))}", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { replayMenu = true }, enabled = pastProgrammes.isNotEmpty(), contentPadding = PaddingValues(0.dp)) {
+                                Text("Replay", fontSize = 12.sp)
+                            }
+                            if (title != null && pipOwner?.pipSupported() == true) IconButton(onClick = pipOwner::enterPipNow) {
+                                Icon(Icons.Default.PictureInPictureAlt, "Janela flutuante", tint = LiveGold)
+                            }
+                        }
                     }
                     title?.let { Text(it, color = LiveGold, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onStartMulti(2) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("2 telas", fontSize = 12.sp) }
+                        OutlinedButton(onClick = { onStartMulti(4) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("4 telas", fontSize = 12.sp) }
+                    }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 }
             }
         }
+        if (replayMenu) AlertDialog(onDismissRequest = { replayMenu = false },
+            title = { Text("Replay • Últimos 7 dias") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(pastProgrammes.reversed()) { programme ->
+                        val date = java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(programme.start * 1000))
+                        TextButton(onClick = { replayMenu = false; onReplay(programme) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("$date  ${programme.title}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { replayMenu = false }) { Text("Fechar") } })
     }
 }
 

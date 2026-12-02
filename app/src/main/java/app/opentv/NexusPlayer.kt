@@ -28,27 +28,50 @@ import app.opentv.player.NexusPlayback
 fun NexusPlayer(authorizedUrl: String, modifier: Modifier = Modifier, resumePositionMs: Long = 0L,
                 isLive: Boolean = false, onProgress: (Long) -> Unit = {},
                 title: String = "", onBack: (() -> Unit)? = null, fullscreen: Boolean = false,
-                onToggleFullscreen: (() -> Unit)? = null) {
+                onToggleFullscreen: (() -> Unit)? = null, audioEnabled: Boolean = true,
+                showControls: Boolean = true, pipEligible: Boolean = true,
+                onPlaybackEnded: (Long) -> Unit = {}) {
     val context = LocalContext.current
     val uri = remember(authorizedUrl) { Uri.parse(authorizedUrl) }
     if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) return
     val progressCallback by rememberUpdatedState(onProgress)
+    val endCallback by rememberUpdatedState(onPlaybackEnded)
     val session = remember(context, authorizedUrl, isLive) {
-        NexusPlayback(context, authorizedUrl, if (context.getSharedPreferences("nexus_playback_options", android.content.Context.MODE_PRIVATE).getBoolean("resume", true)) resumePositionMs else 0L, isLive) { progressCallback(it) }
+        NexusPlayback(context, authorizedUrl, if (context.getSharedPreferences("nexus_playback_options", android.content.Context.MODE_PRIVATE).getBoolean("resume", true)) resumePositionMs else 0L, isLive, !audioEnabled) { progressCallback(it) }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(session, lifecycle) {
+    val inPip by app.opentv.core.PipState.inPip.collectAsState()
+    DisposableEffect(session, lifecycle, inPip) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> session.setForeground(false)
+                Lifecycle.Event.ON_STOP -> session.setForeground(inPip)
                 Lifecycle.Event.ON_START -> session.setForeground(true)
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        session.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        onDispose { lifecycle.removeObserver(observer); session.release() }
+        session.setForeground(inPip || lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        onDispose { lifecycle.removeObserver(observer) }
     }
+    DisposableEffect(session) {
+        onDispose {
+            session.release()
+            endCallback(session.position)
+        }
+    }
+    DisposableEffect(session, pipEligible) {
+        if (pipEligible) app.opentv.core.PipState.eligible = true
+        onDispose {
+            if (pipEligible) {
+                app.opentv.core.PipState.eligible = false
+                app.opentv.core.PipState.isPlaying = false
+            }
+        }
+    }
+    LaunchedEffect(session.playing, pipEligible) {
+        if (pipEligible) app.opentv.core.PipState.isPlaying = session.playing
+    }
+    LaunchedEffect(session, audioEnabled) { session.changeVolume(if (audioEnabled) 1f else 0f) }
     // Own the Activity window flag for the visible player, independently of engine events.
     // A shared Compose view can have keepScreenOn overwritten by descendant views (PlayerView).
     // Keep the lease across buffering, controls hiding and Exo/VLC surface replacement.
@@ -88,8 +111,8 @@ fun NexusPlayer(authorizedUrl: String, modifier: Modifier = Modifier, resumePosi
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { session.surface() })
             }
             if (session.buffering && session.error == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = gold)
-            Box(Modifier.fillMaxSize().testTag("video-touch-area").clickable { controls = !controls; interaction++ })
-            if (controls && onBack != null) Row(
+            if (showControls && !inPip) Box(Modifier.fillMaxSize().testTag("video-touch-area").clickable { controls = !controls; interaction++ })
+            if (showControls && !inPip && controls && onBack != null) Row(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black.copy(alpha = .55f)).padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -99,8 +122,12 @@ fun NexusPlayer(authorizedUrl: String, modifier: Modifier = Modifier, resumePosi
                     Icon(if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                         if (fullscreen) "Sair da tela cheia" else "Tela cheia", tint = gold)
                 }
+                val owner = context.playbackActivity() as? MainActivity
+                if (pipEligible && owner?.pipSupported() == true) IconButton(onClick = owner::enterPipNow) {
+                    Icon(Icons.Default.PictureInPictureAlt, "Janela flutuante", tint = gold)
+                }
             }
-            if (controls) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = .25f))) {
+            if (showControls && !inPip && controls) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = .25f))) {
                 if (session.seekable && session.duration > 0) {
                     Slider(value = scrub ?: session.position.toFloat().coerceIn(0f, session.duration.toFloat()),
                         onValueChange = { scrub = it; interaction++ },
@@ -177,7 +204,7 @@ private fun timeLabel(ms: Long): String {
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
-private tailrec fun android.content.Context.playbackActivity(): android.app.Activity? = when (this) {
+internal tailrec fun android.content.Context.playbackActivity(): android.app.Activity? = when (this) {
     is android.app.Activity -> this
     is android.content.ContextWrapper -> baseContext.playbackActivity()
     else -> null
