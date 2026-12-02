@@ -124,6 +124,14 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".NexusAgendaAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Serves the downloaded update APK to the system installer via a content:// uri. -->
         <provider
             android:name="androidx.core.content.FileProvider"

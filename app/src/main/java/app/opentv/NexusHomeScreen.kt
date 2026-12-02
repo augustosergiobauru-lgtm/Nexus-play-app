@@ -34,7 +34,7 @@ fun NexusHomeScreen(
     catalog: NexusCatalog = remember { NexusSupabase.catalog() }
 ) {
     val gold = Color(0xFFE5C465)
-    val tabs = listOf("Início", "Ao Vivo", "Filmes", "Séries", "Mais")
+    val tabs = listOf("Início", "Ao Vivo", "Filmes", "Séries", "Agenda", "Mais")
     var selected by remember { mutableStateOf(0) }
     val handler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var items by remember(session) { mutableStateOf(emptyList<NexusCatalog.Item>()) }
@@ -91,6 +91,7 @@ fun NexusHomeScreen(
     }
     var query by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(session.userId) { NexusAgendaReminders.activate(context, session.userId) }
     val parental = remember(session.userId) { NexusParental(context, session.userId) }
     var adultUnlocked by remember(session.userId) { mutableStateOf(false) }
     var parentalDialog by remember { mutableStateOf(false) }
@@ -206,6 +207,40 @@ fun NexusHomeScreen(
             playbackError = "Não foi possível identificar ou autorizar este aparelho."
         }
     }
+    val requestedAgendaChannel by NexusAgendaSignals.requestedChannel.collectAsState()
+    DisposableEffect(session, requestedAgendaChannel) {
+        val requested = requestedAgendaChannel
+        val alive = java.util.concurrent.atomic.AtomicBoolean(true)
+        val call = requested?.let { id ->
+            catalog.page(session, contentType = "live", ids = listOf(id), pageSize = 1) { result ->
+                handler.post {
+                    if (alive.get() && NexusAgendaSignals.requestedChannel.value == id) {
+                        NexusAgendaSignals.requestedChannel.value = null
+                        val channel = result.getOrNull()?.firstOrNull()
+                        if (channel != null) play(channel)
+                        else playbackError = "Não foi possível abrir este canal."
+                    }
+                }
+            }
+        }
+        onDispose { alive.set(false); call?.cancel() }
+    }
+    val agendaAlert by NexusAgendaSignals.alert.collectAsState()
+    val visibleAlert = agendaAlert?.takeIf {
+        it.reminder.userId == session.userId &&
+            System.currentTimeMillis() - it.arrivedAt < 10 * 60_000 &&
+            System.currentTimeMillis() / 1000 < it.reminder.end
+    }
+    if (visibleAlert != null) AlertDialog(
+        onDismissRequest = NexusAgendaSignals::dismissAlert,
+        title = { Text("Seu favorito vai começar") },
+        text = { Text("${visibleAlert.reminder.title} • ${visibleAlert.reminder.channelName}") },
+        confirmButton = { TextButton(onClick = {
+            NexusAgendaSignals.dismissAlert()
+            NexusAgendaSignals.openChannel(visibleAlert.reminder.channelId)
+        }) { Text("Assistir canal") } },
+        dismissButton = { TextButton(onClick = NexusAgendaSignals::dismissAlert) { Text("Depois") } },
+    )
     fun startMulti(count: Int) {
         multiGeneration++
         multiCall?.cancel()
@@ -440,6 +475,16 @@ fun NexusHomeScreen(
         return
     }
     if (selected == 4) {
+        NexusAgendaScreen(
+            session = session, catalog = catalog, guide = liveGuide,
+            categories = liveCategories.filter { adultUnlocked || !NexusContentPolicy.isAdult(it.name) },
+            favoriteChannels = favorites, allowed = { allowed(it) },
+            onPlay = { play(it) }, onOpenChannel = NexusAgendaSignals::openChannel,
+            onBack = { selected = 0 },
+        )
+        return
+    }
+    if (selected == 5) {
         androidx.activity.compose.BackHandler { selected = 0 }
         NexusSettingsScreen(session, onParental = { parentalDialog = true }, onExit = onExit, onBack = { selected = 0 })
         return
@@ -460,7 +505,7 @@ fun NexusHomeScreen(
                         NavigationBarItem(
                             selected = selected == index,
                             onClick = { selected = index; seriesDetail = null; favoritesOnly = false; query = "" },
-                            icon = { Icon(listOf(Icons.Filled.Home, Icons.Filled.LiveTv, Icons.Filled.Movie, Icons.Filled.VideoLibrary, Icons.Filled.MoreHoriz)[index], contentDescription = name) },
+                            icon = { Icon(listOf(Icons.Filled.Home, Icons.Filled.LiveTv, Icons.Filled.Movie, Icons.Filled.VideoLibrary, Icons.Filled.DateRange, Icons.Filled.MoreHoriz)[index], contentDescription = name) },
                             label = { Text(name, fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = gold, selectedTextColor = gold, indicatorColor = Color(0xFF332A16), unselectedIconColor = Color.Gray, unselectedTextColor = Color.Gray)
                         )
@@ -494,7 +539,7 @@ fun NexusHomeScreen(
                     NexusBrandMark(Modifier.size(36.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("NEXUS PLAY", color = gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { selected = 4 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
+                    IconButton(onClick = { selected = 5 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
                 }
                 if (playbackBusy) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = gold)
