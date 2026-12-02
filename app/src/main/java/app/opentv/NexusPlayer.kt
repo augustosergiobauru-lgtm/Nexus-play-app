@@ -44,13 +44,13 @@ fun NexusPlayer(authorizedUrl: String, modifier: Modifier = Modifier, resumePosi
     DisposableEffect(session, lifecycle, inPip) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> session.setForeground(inPip)
+                Lifecycle.Event.ON_STOP -> session.setForeground(app.opentv.core.PipState.keepsPlayback)
                 Lifecycle.Event.ON_START -> session.setForeground(true)
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        session.setForeground(inPip || lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        session.setForeground(app.opentv.core.PipState.keepsPlayback || lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         onDispose { lifecycle.removeObserver(observer) }
     }
     DisposableEffect(session) {

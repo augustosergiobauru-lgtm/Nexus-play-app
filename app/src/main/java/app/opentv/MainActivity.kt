@@ -153,14 +153,16 @@ class MainActivity : ComponentActivity() {
 
     /** Explicit request from the player's PiP button — no eligibility guard, the user asked. */
     fun enterPipNow() {
-        if (!supportsPip()) return
-        runCatching {
+        if (!supportsPip() || isInPictureInPictureMode) return
+        app.opentv.core.PipState.beginEntry()
+        val entered = runCatching {
             enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
                     .setAspectRatio(Rational(16, 9))
                     .build(),
             )
-        }
+        }.getOrDefault(false)
+        if (!entered) app.opentv.core.PipState.cancelEntry()
     }
 
     fun pipSupported(): Boolean = supportsPip()
