@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -218,13 +219,14 @@ fun NexusContinueCard(
     subtitle: String,
     onOpen: (NexusCatalog.Item) -> Unit,
     modifier: Modifier = Modifier,
+    thumbHeight: Dp = 104.dp,
 ) {
     Box(
         modifier.fillMaxWidth().clip(CardShape).background(NexusTheme.Surface)
             .border(1.dp, NexusTheme.Line, CardShape).clickable { onOpen(item) },
     ) {
         Row(Modifier.fillMaxWidth().padding(end = 52.dp)) {
-            Box(Modifier.width(110.dp).height(104.dp).background(NexusTheme.CardBg)) {
+            Box(Modifier.width(110.dp).height(thumbHeight).background(NexusTheme.CardBg)) {
                 AsyncImage(model = item.logoUrl, contentDescription = homeTitle(item),
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }

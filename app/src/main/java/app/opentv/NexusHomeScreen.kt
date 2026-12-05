@@ -587,11 +587,16 @@ fun NexusHomeScreen(
                         }
                     },
                 ) { padding ->
+                    // Na horizontal a Home tem altura limitada (compactHome): o Dashboard
+                    // mede essa altura e faz hero + fileiras caberem sem rolar, para a
+                    // fileira de Filmes ficar visível (exigência do teste visual).
+                    // Na vertical a Home rola normalmente.
+                    val compactHome = seriesDetail == null && landscape
                     Column(
                         Modifier.fillMaxSize().padding(padding)
                             .padding(horizontal = if (landscape) 28.dp else 14.dp, vertical = 6.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .then(if (compactHome) Modifier else Modifier.verticalScroll(rememberScrollState())),
+                        verticalArrangement = Arrangement.spacedBy(if (compactHome) 6.dp else 10.dp),
                     ) {
                         val detail = seriesDetail
                         if (detail != null) {
@@ -639,7 +644,7 @@ fun NexusHomeScreen(
                                 if (entry.type == "series") { selected = 3; seriesDetail = entry } else play(entry)
                             },
                             onBrowse = { goTab(it) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = if (compactHome) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth(),
                             continueItems = continueItems,
                             myListItems = myListItems,
                             favorites = favorites,
