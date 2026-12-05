@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -26,7 +27,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val SettingsGold = Color(0xFFE5C465)
+private val SettingsGold = NexusTheme.Gold
 
 @Composable
 fun NexusSettingsScreen(session: NexusAuth.Session, onParental: () -> Unit, onExit: () -> Unit, onBack: () -> Unit) {
@@ -115,25 +116,35 @@ fun NexusSettingsScreen(session: NexusAuth.Session, onParental: () -> Unit, onEx
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Diagnóstico Nexus Play", text))
         cacheMessage = "Diagnóstico copiado."
     }
-    MaterialTheme(colorScheme = darkColorScheme(primary = SettingsGold, onPrimary = Color.Black, background = Color(0xFF080808), surface = Color(0xFF171717))) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = SettingsGold, onPrimary = Color.Black, background = NexusTheme.Background, surface = NexusTheme.Surface)) {
+    Column(Modifier.fillMaxSize().background(NexusTheme.Background).safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             NexusBrandMark(Modifier.size(38.dp))
-            Text("CONFIGURAÇÕES", color = SettingsGold, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-            OutlinedButton(onClick = onBack) { Text("Voltar") }
+            Text("CONFIGURAÇÕES", color = SettingsGold, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).border(1.dp, NexusTheme.LineStrong, RoundedCornerShape(50)).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                Text("‹", color = SettingsGold, fontSize = 22.sp)
+            }
         }
-        Row(Modifier.weight(1f)) {
-            Column(Modifier.width(175.dp).fillMaxHeight().background(Color(0xFF151515)).verticalScroll(rememberScrollState()).padding(10.dp)) {
+        Row(Modifier.weight(1f).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.width(248.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).verticalScroll(rememberScrollState()).padding(8.dp)) {
+                Text("SEÇÕES", color = NexusTheme.Faint, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 2.sp, modifier = Modifier.padding(11.dp))
                 sections.forEach { label ->
-                    Text(label, color = if (section == label) SettingsGold else Color.LightGray,
-                        modifier = Modifier.fillMaxWidth().background(if (section == label) Color(0xFF332A16) else Color.Transparent, RoundedCornerShape(8.dp)).clickable { section = label; cacheMessage = "" }.padding(14.dp))
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .then(if (section == label) Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold))) else Modifier)
+                            .clickable { section = label; cacheMessage = "" }.padding(horizontal = 11.dp, vertical = 12.dp),
+                    ) {
+                        Text(label, color = if (section == label) Color(0xFF171106) else Color.LightGray,
+                            fontWeight = if (section == label) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 14.sp)
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { confirm = "exit" }) { Text("Sair da conta", color = SettingsGold) }
             }
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF171717))) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(section, color = SettingsGold, fontSize = 22.sp)
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = NexusTheme.Surface)) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(section, color = SettingsGold, fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
                 when(section) {
                     "Meu plano" -> {
                         val subscriptions = account?.optJSONArray("subscriptions")
@@ -144,14 +155,30 @@ fun NexusSettingsScreen(session: NexusAuth.Session, onParental: () -> Unit, onEx
                         if (accountError) Text("Não foi possível consultar seu plano.")
                         else if (sub == null) Text(if (account == null) "Consultando assinatura…" else "Nenhuma assinatura encontrada.")
                         else {
-                            Text(sub.optJSONObject("plans")?.optString("name") ?: "Assinatura Nexus Play", color = Color.White)
+                            Text(sub.optJSONObject("plans")?.optString("name") ?: "Assinatura Nexus Play", color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             val end = runCatching { OffsetDateTime.parse(sub.optString("expires_at")).toInstant() }.getOrNull()
                             val start = runCatching { OffsetDateTime.parse(sub.optString("starts_at")).toInstant() }.getOrNull()
                             val active = sub.optString("status") == "active" && start != null && start <= now && end != null && end > now
-                            Text(if (active) "● Plano ativo" else "● Plano sem acesso ativo", color = SettingsGold)
-                            Text("Início: ${settingsDate(sub.optString("starts_at"))}")
-                            Text("Vencimento: ${settingsDate(sub.optString("expires_at"))}")
-                            if (active && end != null) { val hours = java.time.Duration.between(now, end).toHours(); Text("Restam ${hours / 24} dias e ${hours % 24} horas") }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(if (active) Color(0xFF7BC47F) else Color(0xFFE5484D)))
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (active) "Plano ativo" else "Plano sem acesso ativo", color = SettingsGold, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                            HorizontalDivider(color = NexusTheme.Line)
+                            SettingsKv("Início", settingsDate(sub.optString("starts_at")))
+                            SettingsKv("Vencimento", settingsDate(sub.optString("expires_at")))
+                            if (active && end != null) {
+                                val hours = java.time.Duration.between(now, end).toHours()
+                                Text("Restam ${hours / 24} dias e ${hours % 24} horas", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                val fraction = if (start != null && end > start) {
+                                    (java.time.Duration.between(start, now).toMillis().toFloat() / java.time.Duration.between(start, end).toMillis().toFloat()).coerceIn(0f, 1f)
+                                } else null
+                                if (fraction != null) {
+                                    Box(Modifier.fillMaxWidth().height(8.dp).background(NexusTheme.Surface3, RoundedCornerShape(99.dp))) {
+                                        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold)), RoundedCornerShape(99.dp)))
+                                    }
+                                }
+                            }
                             Text("Horário de Brasília", color = Color.Gray, fontSize = 12.sp)
                         }
                         OutlinedButton(onClick = { refresh++ }) { Text("Atualizar plano") }
@@ -216,3 +243,12 @@ fun NexusSettingsScreen(session: NexusAuth.Session, onParental: () -> Unit, onEx
 private fun settingsDate(value: String): String = runCatching {
     OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.of("America/Sao_Paulo")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm"))
 }.getOrDefault("Não informado")
+
+/** Linha "chave — valor" do plano (Início / Vencimento), no visual da prévia. */
+@Composable
+private fun SettingsKv(key: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(key, color = NexusTheme.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value, color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    }
+}

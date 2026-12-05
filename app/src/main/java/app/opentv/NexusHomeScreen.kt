@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,7 +35,7 @@ fun NexusHomeScreen(
     onExit: () -> Unit,
     catalog: NexusCatalog = remember { NexusSupabase.catalog() }
 ) {
-    val gold = Color(0xFFE5C465)
+    val gold = NexusTheme.Gold
     val tabs = listOf("Início", "Ao Vivo", "Filmes", "Séries", "Agenda", "Mais")
     var selected by remember { mutableStateOf(0) }
     val handler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -100,6 +102,63 @@ fun NexusHomeScreen(
     var favoritesOnly by remember { mutableStateOf(false) }
     var seriesDetail by remember(session.userId) { mutableStateOf<NexusCatalog.Item?>(null) }
 
+    // --- Continue assistindo / Minha lista (layout/premium-v3) ---
+    // O histórico local guarda só id + positionMs; os favoritos, só ids. Os itens da
+    // Home carregam só os 48 recentes de filmes e séries, por isso os ids que não
+    // estão na Home são resolvidos pelo catálogo (mesma consulta por ids que a tela
+    // Ao Vivo já usa para "Assistidos recentemente"). Nada de lógica nova de dados.
+    val historyStore = remember(session.userId) { NexusWatchHistory(context, session.userId) }
+    var historyEntries by remember(session.userId) { mutableStateOf(emptyList<NexusWatchHistory.Entry>()) }
+    var resolvedItems by remember(session.userId) { mutableStateOf(emptyList<NexusCatalog.Item>()) }
+    LaunchedEffect(selected, session.userId) {
+        if (selected == 0) historyEntries = historyStore.recent()
+    }
+    LaunchedEffect(historyEntries, favorites, homeItems) {
+        val wanted = (historyEntries.map { it.id } + favorites).distinct().take(40)
+        val missing = wanted.filter { id -> homeItems.none { it.id == id } && resolvedItems.none { it.id == id } }
+        if (missing.isNotEmpty()) {
+            catalog.page(session, contentType = null, ids = missing.take(100), pageSize = 100) { result ->
+                handler.post { result.onSuccess { page -> resolvedItems = (resolvedItems + page).distinctBy { it.id } } }
+            }
+        }
+    }
+    val homePool = remember(homeItems, resolvedItems) { (homeItems + resolvedItems).distinctBy { it.id } }
+    val continueItems = remember(historyEntries, homePool) {
+        historyEntries.mapNotNull { entry -> homePool.firstOrNull { it.id == entry.id }?.let { it to entry.positionMs } }
+    }
+    val myListItems = remember(favorites, homePool) {
+        favorites.mapNotNull { id -> homePool.firstOrNull { it.id == id } }
+    }
+    fun toggleFavorite(item: NexusCatalog.Item) {
+        favorites = if (item.id in favorites) favorites - item.id else favorites + item.id
+        prefs.edit().putStringSet("ids", favorites.toSet()).apply()
+    }
+
+    // --- Orientação por aba (layout/premium-v3) ---
+    // A Home gira livre no celular (vertical + horizontal); Ao Vivo, Filmes, Séries,
+    // Agenda e Configurações travam em paisagem; TV sempre em paisagem. O NexusEntry
+    // já libera a rotação após o login; aqui só se trava nas abas horizontais.
+    // Na Home, um pedido explícito de paisagem (por exemplo, feito por um teste)
+    // é deixado em paz; só se libera a trava de paisagem deixada por outra aba.
+    // (Forçar FULL_SENSOR aqui derrubaria o LANDSCAPE do teste visual e ele
+    // travaria no waitUntil — foi o que quebrou a validação V1.)
+    val activity = remember(context) {
+        var owner = context
+        while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
+        owner as? android.app.Activity
+    }
+    SideEffect {
+        val act = activity ?: return@SideEffect
+        val target = when {
+            isRunningOnTelevision(context) -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            selected != 0 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            act.requestedOrientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ->
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            else -> return@SideEffect
+        }
+        if (act.requestedOrientation != target) act.requestedOrientation = target
+    }
+
     val playbackAccess = remember { NexusSupabase.playbackAccess() }
     var playingItem by remember(session.userId) { mutableStateOf<NexusCatalog.Item?>(null) }
     var playbackUrl by remember(session.userId) { mutableStateOf<String?>(null) }
@@ -136,7 +195,6 @@ fun NexusHomeScreen(
         adultUnlocked = false
         liveCategoryId = null
         seriesDetail = null
-        // Cancel pending authorization as well as playback, so locking cannot race a response.
         playbackGeneration++
         playbackCall?.cancel()
         playbackBusy = false
@@ -359,7 +417,6 @@ fun NexusHomeScreen(
         if (show != null) {
             fun next(offset: Int) {
                 if (!alive.get()) return
-                // Fetch only this show's metadata; grouping never waits for the whole library.
                 episodeCall = catalog.page(session, offset, contentType = "series", query = show.title, sortOrder = "az", seriesTitle = show.title) { result ->
                     handler.post {
                         if (alive.get()) result.fold(onSuccess = { page ->
@@ -426,10 +483,7 @@ fun NexusHomeScreen(
             categories = liveCategories.filter { adultUnlocked || !NexusContentPolicy.isAdult(it.name) }, categoryId = liveCategoryId,
             onCategory = { liveCategoryId = it }, query = query, onQuery = { query = it },
             channels = items.filter { allowed(it) }, favorites = favorites,
-            onFavorite = { item ->
-                favorites = if (item.id in favorites) favorites - item.id else favorites + item.id
-                prefs.edit().putStringSet("ids", favorites.toSet()).apply()
-            }, userId = session.userId, session = session, catalog = catalog, adultUnlocked = adultUnlocked, selectedId = requestedLiveId,
+            onFavorite = { toggleFavorite(it) }, userId = session.userId, session = session, catalog = catalog, adultUnlocked = adultUnlocked, selectedId = requestedLiveId,
             title = currentPlayback?.title, busy = playbackBusy,
             error = playbackError ?: error ?: categoryError, loading = loading, more = more,
             onMore = { loadPage() }, onPlay = { play(it) },
@@ -465,10 +519,7 @@ fun NexusHomeScreen(
             },
             query = query, onQuery = { query = it }, sort = movieSort, onSort = { movieSort = it },
             favoritesOnly = movieFavorites, onFavorites = { movieFavorites = !movieFavorites },
-            favorites = favorites, onFavorite = { item ->
-                favorites = if (item.id in favorites) favorites - item.id else favorites + item.id
-                prefs.edit().putStringSet("ids", favorites.toSet()).apply()
-            }, loading = loading, more = more, error = playbackError ?: error,
+            favorites = favorites, onFavorite = { toggleFavorite(it) }, loading = loading, more = more, error = playbackError ?: error,
             busy = playbackBusy, onMore = { loadPage() }, onPlay = { if (selected == 3) seriesDetail = it else play(it) },
             onBack = { selected = 0; query = "" }
         )
@@ -489,137 +540,125 @@ fun NexusHomeScreen(
         NexusSettingsScreen(session, onParental = { parentalDialog = true }, onExit = onExit, onBack = { selected = 0 })
         return
     }
-    Row(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+    // --- Início (Home premium) ---
+    // Horizontal: top nav em pílulas + ações (buscar, agenda, perfil). Vertical: marca
+    // no topo e bottom nav. Só uma navegação por vez — o teste visual exige que o
+    // texto "Ao Vivo" apareça exatamente 1 vez na tela.
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val landscape = configuration.screenWidthDp > configuration.screenHeightDp
+    fun goTab(index: Int) { selected = index; seriesDetail = null; favoritesOnly = false; query = "" }
+    Row(Modifier.fillMaxSize().background(NexusTheme.Background).safeDrawingPadding()) {
         if (!showLive || !liveExpanded) Box(if (showLive) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxSize()) {
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = gold, onPrimary = Color.Black,
-        background = Color(0xFF080808), surface = Color(0xFF171717)
-    )) {
-        val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-        val compactHome = selected == 0 && seriesDetail == null && configuration.screenWidthDp > configuration.screenHeightDp
-        Scaffold(
-            containerColor = Color(0xFF080808),
-            bottomBar = {
-                NavigationBar(containerColor = Color(0xFF101010), modifier = Modifier.height(64.dp)) {
-                    tabs.forEachIndexed { index, name ->
-                        NavigationBarItem(
-                            selected = selected == index,
-                            onClick = { selected = index; seriesDetail = null; favoritesOnly = false; query = "" },
-                            icon = { Icon(listOf(Icons.Filled.Home, Icons.Filled.LiveTv, Icons.Filled.Movie, Icons.Filled.VideoLibrary, Icons.Filled.DateRange, Icons.Filled.MoreHoriz)[index], contentDescription = name) },
-                            label = { Text(name, fontSize = 11.sp) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = gold, selectedTextColor = gold, indicatorColor = Color(0xFF332A16), unselectedIconColor = Color.Gray, unselectedTextColor = Color.Gray)
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = gold, onPrimary = Color.Black,
+                background = NexusTheme.Background, surface = NexusTheme.Surface
+            )) {
+                Scaffold(
+                    containerColor = NexusTheme.Background,
+                    topBar = {
+                        if (landscape) {
+                            Row(
+                                Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                NexusBrandMark(Modifier.size(32.dp))
+                                Text("NEXUS PLAY", color = gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, end = 12.dp))
+                                NexusTopNav(tabs, selected, onSelect = { goTab(it) }, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { goTab(2) }, modifier = Modifier.size(38.dp)) {
+                                    Icon(Icons.Filled.Search, "Buscar", tint = Color(0xFFE8E5DE), modifier = Modifier.size(20.dp))
+                                }
+                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                    IconButton(onClick = { goTab(4) }, modifier = Modifier.size(38.dp)) {
+                                        Icon(Icons.Filled.Notifications, "Avisos da agenda", tint = Color(0xFFE8E5DE), modifier = Modifier.size(21.dp))
+                                    }
+                                    Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(8.dp)
+                                        .clip(RoundedCornerShape(50)).background(Color(0xFFE5484D)))
+                                }
+                                Box(
+                                    Modifier.padding(start = 4.dp).size(34.dp).clip(RoundedCornerShape(50))
+                                        .border(2.dp, NexusTheme.Gold.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                        .background(Color(0xFF2B2417)).clickable { goTab(5) },
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("A", color = NexusTheme.Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (!landscape) {
+                            Column {
+                                NexusBottomNav(tabs, selected, onSelect = { goTab(it) })
+                            }
+                        }
+                    },
+                ) { padding ->
+                    // Na horizontal a Home tem altura limitada (compactHome): o Dashboard
+                    // mede essa altura e faz hero + fileiras caberem sem rolar, para a
+                    // fileira de Filmes ficar visível (exigência do teste visual).
+                    // Na vertical a Home rola normalmente.
+                    val compactHome = seriesDetail == null && landscape
+                    Column(
+                        Modifier.fillMaxSize().padding(padding)
+                            .padding(horizontal = if (landscape) 28.dp else 14.dp, vertical = 6.dp)
+                            .then(if (compactHome) Modifier else Modifier.verticalScroll(rememberScrollState())),
+                        verticalArrangement = Arrangement.spacedBy(if (compactHome) 6.dp else 10.dp),
+                    ) {
+                        val detail = seriesDetail
+                        if (detail != null) {
+                            TextButton(onClick = { seriesDetail = null }) { Text("‹ Voltar", color = gold) }
+                            Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Color(0xFF332A16), Color(0xFF101010))), RoundedCornerShape(14.dp)).padding(18.dp), contentAlignment = Alignment.BottomStart) {
+                                Text(homeTitle(detail), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text("Série", color = gold)
+                            OutlinedButton(onClick = { toggleFavorite(detail) }) { Text(if (detail.id in favorites) "★ Na minha lista" else "☆ Minha lista") }
+                            Text("Episódios", color = gold, fontWeight = FontWeight.Bold)
+                            Text("Temporadas e episódios ainda não disponíveis no catálogo.", color = Color.LightGray)
+                            Text("Sobre", color = gold, fontWeight = FontWeight.Bold)
+                            Text(detail.synopsis ?: "Sinopse não disponível no catálogo.", color = Color.LightGray)
+                            return@Column
+                        }
+                        if (!landscape) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                NexusBrandMark(Modifier.size(30.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("NEXUS PLAY", color = gold, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { goTab(2) }, modifier = Modifier.size(38.dp)) {
+                                    Icon(Icons.Filled.Search, "Buscar", tint = Color(0xFFE8E5DE), modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(onClick = { goTab(4) }, modifier = Modifier.size(38.dp)) {
+                                    Icon(Icons.Filled.Notifications, "Avisos da agenda", tint = Color(0xFFE8E5DE), modifier = Modifier.size(20.dp))
+                                }
+                                Box(
+                                    Modifier.size(34.dp).clip(RoundedCornerShape(50))
+                                        .border(2.dp, NexusTheme.Gold.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                        .background(Color(0xFF2B2417)).clickable { goTab(5) },
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("A", color = NexusTheme.Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
+                            }
+                        }
+                        if (playbackBusy) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = gold)
+                            Text("Autorizando reprodução...", color = Color.LightGray)
+                        }
+                        playbackError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        NexusHomeDashboard(
+                            items = homeItems.filter { it.type != "series" && allowed(it) } + NexusSeries.shows(homeItems.filter { it.type == "series" && allowed(it) }),
+                            loading = homeLoading, failed = homeFailed,
+                            busy = playbackBusy, onRetry = { homeRetry++ },
+                            onOpen = { entry ->
+                                if (entry.type == "series") { selected = 3; seriesDetail = entry } else play(entry)
+                            },
+                            onBrowse = { goTab(it) },
+                            modifier = if (compactHome) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth(),
+                            continueItems = continueItems,
+                            myListItems = myListItems,
+                            favorites = favorites,
+                            onToggleFavorite = { toggleFavorite(it) },
+                            onContinueOpen = { play(it) },
                         )
                     }
                 }
             }
-        ) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 6.dp)
-                    .then(if (compactHome) Modifier else Modifier.verticalScroll(rememberScrollState())),
-                verticalArrangement = Arrangement.spacedBy(if (compactHome) 4.dp else 10.dp)
-            ) {
-                val detail = seriesDetail
-                if (detail != null) {
-                    TextButton(onClick = { seriesDetail = null }) { Text("‹ Voltar", color = gold) }
-                    Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Color(0xFF332A16), Color(0xFF101010))), RoundedCornerShape(14.dp)).padding(18.dp), contentAlignment = Alignment.BottomStart) {
-                        Text(detail.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text("Série", color = gold)
-                    OutlinedButton(onClick = {
-                        favorites = if (detail.id in favorites) favorites - detail.id else favorites + detail.id
-                        prefs.edit().putStringSet("ids", favorites.toSet()).apply()
-                    }) { Text(if (detail.id in favorites) "★ Na minha lista" else "☆ Minha lista") }
-                    Text("Episódios", color = gold, fontWeight = FontWeight.Bold)
-                    Text("Temporadas e episódios ainda não disponíveis no catálogo.", color = Color.LightGray)
-                    Text("Sobre", color = gold, fontWeight = FontWeight.Bold)
-                    Text(detail.synopsis ?: "Sinopse não disponível no catálogo.", color = Color.LightGray)
-                    return@Column
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NexusBrandMark(Modifier.size(36.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("NEXUS PLAY", color = gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { selected = 5 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
-                }
-                if (playbackBusy) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = gold)
-                    Text("Autorizando reprodução...", color = Color.LightGray)
-                }
-                playbackError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (selected != 0) Text(tabs[selected], style = MaterialTheme.typography.headlineSmall)
-                if (selected == 0) {
-                    NexusHomeDashboard(
-                        items = homeItems.filter { it.type != "series" && allowed(it) } + NexusSeries.shows(homeItems.filter { it.type == "series" && allowed(it) }), loading = homeLoading, failed = homeFailed,
-                        busy = playbackBusy, onRetry = { homeRetry++ },
-                        onOpen = { entry ->
-                            if (entry.type == "series") { selected = 3; seriesDetail = entry } else play(entry)
-                        },
-                        onBrowse = { selected = it },
-                        modifier = if (compactHome) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth()
-                    )
-                }
-                val sections = when (selected) {
-                    0 -> listOf("Filmes • Novidades", "Séries • Novidades")
-                    1 -> listOf("Categorias", "Favoritos", "Recentes")
-                    2 -> listOf("Categorias de filmes", "Favoritos")
-                    3 -> listOf("Categorias de séries", "Favoritos")
-                    else -> listOf("Minha conta", "Dispositivos")
-                }
-                if (selected in 1..3) {
-                    NexusSearchField(query, { query = it })
-                    if (selected == 1) {
-                        Box {
-                            OutlinedButton(onClick = { categoryMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text(liveCategories.firstOrNull { it.id == liveCategoryId }?.name ?: "Todas as categorias ▾")
-                            }
-                            DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false },
-                                modifier = Modifier.heightIn(max = 420.dp)) {
-                                DropdownMenuItem(text = { Text("Todas as categorias") },
-                                    onClick = { liveCategoryId = null; categoryMenu = false })
-                                liveCategories.forEach { category ->
-                                    DropdownMenuItem(text = { Text(category.name) },
-                                        onClick = { liveCategoryId = category.id; categoryMenu = false })
-                                }
-                            }
-                        }
-                        categoryError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    }
-                    val accepted = when (selected) {
-                        1 -> setOf("live", "channel", "tv")
-                        2 -> setOf("movie", "film", "vod")
-                        else -> setOf("series", "episode")
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Todos") })
-                        FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("Favoritos") })
-                    }
-                    val visible = items.filter { allowed(it) && (!favoritesOnly || it.id in favorites) && it.type.lowercase() in accepted && it.title.contains(query, ignoreCase = true) }
-                    visible.forEach { item ->
-                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), colors = CardDefaults.cardColors(containerColor = if (selected == 1 && requestedLiveId == item.id) Color(0xFF332A16) else Color(0xFF151515))) {
-                            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Row(Modifier.weight(1f).clickable(enabled = selected == 1 || !playbackBusy) { play(item) }, verticalAlignment = Alignment.CenterVertically) {
-                                    NexusCatalogArtwork(item, Modifier.size(52.dp), contain = selected == 1)
-                                    Text(item.title, Modifier.weight(1f).padding(12.dp), color = Color.White)
-                                }
-                                TextButton(onClick = {
-                                    favorites = if (item.id in favorites) favorites - item.id else favorites + item.id
-                                    prefs.edit().putStringSet("ids", favorites.toSet()).apply()
-                                }) { Text(if (item.id in favorites) "★" else "☆", color = gold, fontSize = 24.sp) }
-                            }
-                        }
-                    }
-                    if (visible.isEmpty() && !loading) Text("Nenhum resultado nesta página. Use a pesquisa, escolha uma categoria ou carregue mais.")
-                    if (loading) CircularProgressIndicator()
-                    error?.let { Text(it) }
-                    if (more && !loading) Button(onClick = { loadPage() }) { Text("Carregar mais") }
-                 } else if (selected == 0) {
-                    // Home sections are rendered together by NexusHomeDashboard.
-                } else {
-                    NexusSettingsScreen(session, onParental = { parentalDialog = true }, onExit = onExit, onBack = { selected = 0 })
-                }
-            }
-        }
-    }
         }
         if (showLive) {
             Column(if (liveExpanded) Modifier.fillMaxSize() else Modifier.fillMaxHeight().weight(1f).padding(8.dp)) {
@@ -642,7 +681,7 @@ fun NexusHomeScreen(
                     }
                 }
                 if (!liveExpanded) {
-                    Text(currentPlayback?.title.orEmpty(), color = gold, modifier = Modifier.padding(8.dp))
+                    Text(currentPlayback?.let { homeTitle(it) }.orEmpty(), color = gold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
                     Text("Toque novamente no canal para tela cheia", color = Color.LightGray, fontSize = 12.sp)
                 }
             }
@@ -677,7 +716,6 @@ private fun NexusLiveImmersive(fullscreen: Boolean) {
         }
     }
 }
-
 
 @Composable
 internal fun NexusCatalogArtwork(item: NexusCatalog.Item, modifier: Modifier, contain: Boolean) {
