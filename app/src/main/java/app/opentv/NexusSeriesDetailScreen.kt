@@ -27,7 +27,7 @@ fun NexusSeriesDetailScreen(
     show: NexusCatalog.Item, episodes: List<NexusSeries.Episode>, loading: Boolean, busy: Boolean,
     error: String?, onBack: () -> Unit, onPlay: (NexusCatalog.Item) -> Unit, onRetry: () -> Unit
 ) {
-    val gold = Color(0xFFE5C465)
+    val gold = Color(0xFFD4B76A)
     val seasons = remember(episodes) { episodes.map { it.season }.distinct() }
     var chosenSeason by remember(show.id) { mutableStateOf<Int?>(null) }
     val season = chosenSeason?.takeIf { it in seasons } ?: seasons.firstOrNull()
@@ -37,14 +37,14 @@ fun NexusSeriesDetailScreen(
         Box(Modifier.fillMaxSize().background(Color(0xFF080808))) {
         AsyncImage(model = show.logoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .94f), Color.Black.copy(alpha = .82f)))))
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar às séries", tint = gold) }
                 Text(show.title, color = gold, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            Row(Modifier.weight(1f).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(Modifier.weight(1f).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AsyncImage(model = show.logoUrl, contentDescription = "Capa de ${show.title}", contentScale = ContentScale.Fit,
-                    modifier = Modifier.width(150.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF242018)))
+                    modifier = Modifier.width(112.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF191919)))
                 Column(Modifier.weight(1f)) {
                     if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = gold)
                     error?.let {
@@ -65,9 +65,9 @@ fun NexusSeriesDetailScreen(
                     key(show.id, season) {
                         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(episodes.filter { it.season == season }, key = { it.item.id }) { episode ->
-                                OutlinedButton(onClick = { onPlay(episode.item) }, enabled = !busy, shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(8.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF171717).copy(alpha = .85f))) {
-                                    Box(Modifier.width(112.dp).height(64.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF242018)), contentAlignment = Alignment.Center) {
+                                Button(onClick = { onPlay(episode.item) }, enabled = !busy, shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF171717).copy(alpha = .85f))) {
+                                    Box(Modifier.width(112.dp).height(64.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF191919)), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.PlayArrow, null, tint = gold)
                                         AsyncImage(model = show.logoUrl ?: episode.item.logoUrl, contentDescription = null,
                                             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())

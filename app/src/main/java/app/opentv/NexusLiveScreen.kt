@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LiveGold = Color(0xFFE5C465)
+private val LiveGold = Color(0xFFD4B76A)
 private val LivePanel = Color(0xFF141414)
 
 /** Three fixed panes, with scrolling confined to categories and channel results. */
@@ -116,19 +116,19 @@ internal fun NexusLiveScreen(
                     }
                 }
             }
-        } else Column(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        } else Column(Modifier.fillMaxSize().background(Color(0xFF090909)).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 NexusBrandMark(Modifier.size(30.dp))
                 Text("AO VIVO", Modifier.padding(start = 10.dp, end = 12.dp), color = LiveGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("/  " + when (filter) {
                     "favorites" -> "Favoritos"
                     "recent" -> "Assistidos recentemente"
-                    else -> categories.firstOrNull { it.id == categoryId }?.name ?: "Todos os canais"
+                    else -> categories.firstOrNull { it.id == categoryId }?.name?.replace(Regex("(?i)^canais\\s*[^\\p{L}\\p{N}]*"), "") ?: "Todos os canais"
                 }, Modifier.weight(1f), color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, "Voltar", tint = LiveGold) }
             }
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LazyColumn(Modifier.weight(0.22f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(LivePanel).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(Modifier.weight(0.20f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(LivePanel).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     NexusSearchField(query, onQuery)
@@ -151,14 +151,14 @@ internal fun NexusLiveScreen(
                     }
                     }
                     }
-                        item { LiveCategory("FAVORITOS", filter == "favorites") { filter = "favorites"; onCategory(null) } }
-                        item { LiveCategory("ASSISTIDOS RECENTEMENTE", filter == "recent") { filter = "recent"; onCategory(null) } }
-                        item { LiveCategory("TODOS OS CANAIS", filter == "all" && categoryId == null) { filter = "all"; onCategory(null) } }
+                        item { LiveCategory("Favoritos", filter == "favorites") { filter = "favorites"; onCategory(null) } }
+                        item { LiveCategory("Recentes", filter == "recent") { filter = "recent"; onCategory(null) } }
+                        item { LiveCategory("Todos os canais", filter == "all" && categoryId == null) { filter = "all"; onCategory(null) } }
                         items(categories, key = { it.id }) { category ->
-                            LiveCategory(category.name, filter == "all" && categoryId == category.id) { filter = "all"; onCategory(category.id) }
+                            LiveCategory(category.name.replace(Regex("(?i)^canais\\s*[^\\p{L}\\p{N}]*"), ""), filter == "all" && categoryId == category.id) { filter = "all"; onCategory(category.id) }
                         }
                 }
-                Column(Modifier.weight(0.48f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(0.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         IconToggleButton(checked = grid, onCheckedChange = { grid = true }, modifier = Modifier.size(38.dp).background(if (grid) Color(0xFF3B3019) else LivePanel, RoundedCornerShape(8.dp))) {
                             Icon(Icons.Default.GridView, "Exibir em grade", tint = if (grid) LiveGold else Color.LightGray, modifier = Modifier.size(20.dp))
@@ -178,7 +178,7 @@ internal fun NexusLiveScreen(
                     val resultsLoading = if (filter == "recent") recentLoading else loading
                     if (resultsLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LiveGold)
                     if (grid) {
-                        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 92.dp), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 76.dp), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(visible, key = { it.id }) { channel ->
                                 LiveChannel(channel, channel.id == selectedId, channel.id in favorites, false,
                                     { if (editing) onFavorite(channel) else onPlay(channel) }, { onFavorite(channel) })
@@ -195,7 +195,7 @@ internal fun NexusLiveScreen(
                     if (filter == "recent" && recentError != null) Text(recentError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     if (visible.isEmpty() && !resultsLoading && recentError == null) Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp)
                 }
-                Column(Modifier.weight(0.30f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(LivePanel)
+                Column(Modifier.weight(0.35f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(LivePanel)
                     .verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("AGORA NA TV", color = LiveGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -213,7 +213,7 @@ internal fun NexusLiveScreen(
                         fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF202020)).padding(9.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("NO AR", color = LiveGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("● NO AR", color = LiveGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(if (guideLoading) "Carregando programação…" else currentProgramme?.title ?: "Programação indisponível",
                             color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         currentProgramme?.let { programme ->
@@ -225,6 +225,10 @@ internal fun NexusLiveScreen(
                                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(LiveGold, RoundedCornerShape(3.dp)))
                             }
                         }
+                    }
+                    programmes.filter { it.start > nowSeconds }.minByOrNull { it.start }?.let { next ->
+                        Text("A SEGUIR", color = Color.LightGray, fontSize = 10.sp)
+                        Text(next.title, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { replayMenu = true }, enabled = pastProgrammes.isNotEmpty(), modifier = Modifier.height(36.dp)) {
@@ -262,7 +266,7 @@ internal fun NexusLiveScreen(
 @Composable
 private fun LiveCategory(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(label, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (selected) Color(0xFF332A16) else Color.Transparent)
-        .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp), color = if (selected) LiveGold else Color.LightGray,
+        .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp), color = if (selected) LiveGold else Color.LightGray,
         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
@@ -270,17 +274,17 @@ private fun LiveCategory(label: String, selected: Boolean, onClick: () -> Unit) 
 private fun LiveChannel(item: NexusCatalog.Item, selected: Boolean, favorite: Boolean, list: Boolean, onPlay: () -> Unit, onFavorite: () -> Unit) {
     val shape = RoundedCornerShape(9.dp)
     val modifier = Modifier.fillMaxWidth().clip(shape).background(if (selected) Color(0xFF332A16) else LivePanel)
-        .border(1.dp, if (selected) LiveGold else Color(0xFF35312A), shape).clickable(onClick = onPlay)
+        .border(1.dp, if (selected) LiveGold else Color(0xFF222222), shape).clickable(onClick = onPlay)
     if (list) Row(modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
         LiveLogo(item, Modifier.size(44.dp))
         Text(item.title, Modifier.weight(1f).padding(8.dp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         LiveFavorite(favorite, onFavorite)
     } else Column(modifier) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.55f).background(Color(0xFF24211A))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.85f).background(Color(0xFF191919))) {
             LiveLogo(item, Modifier.fillMaxSize().padding(8.dp))
             Box(Modifier.align(Alignment.TopEnd)) { LiveFavorite(favorite, onFavorite) }
         }
-        Text(item.title, Modifier.fillMaxWidth().height(36.dp).padding(5.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
+        Text(item.title, Modifier.fillMaxWidth().height(28.dp).padding(4.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
     }
 }
 

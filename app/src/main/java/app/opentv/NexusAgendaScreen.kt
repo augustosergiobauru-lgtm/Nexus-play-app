@@ -40,7 +40,7 @@ import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
-private val AgendaGold = Color(0xFFE5C465)
+private val AgendaGold = Color(0xFFD4B76A)
 private val AgendaPanel = Color(0xFF171717)
 
 /** A day's guide per channel, using the same authorized EPG endpoint as the live player. */
@@ -151,14 +151,14 @@ internal fun NexusAgendaScreen(
 
     MaterialTheme(colorScheme = darkColorScheme(primary = AgendaGold, onPrimary = Color.Black, background = Color(0xFF080808), surface = AgendaPanel)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding().padding(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                 NexusBrandMark(Modifier.size(32.dp))
-                Text("AGENDA", Modifier.padding(start = 12.dp).weight(1f), color = AgendaGold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("AGENDA", Modifier.padding(start = 12.dp).weight(1f), color = AgendaGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(SimpleDateFormat("EEEE, dd/MM", Locale.getDefault()).format(Date(dayStart * 1000)), color = Color.LightGray, fontSize = 12.sp)
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = AgendaGold) }
             }
             Row(Modifier.fillMaxSize().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(0.36f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                Column(Modifier.weight(0.30f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(12.dp)).padding(10.dp)) {
                     NexusSearchField(query, { query = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Canais", fontSize = 11.sp) })
@@ -179,7 +179,7 @@ internal fun NexusAgendaScreen(
                     if (channelError) Text("Não foi possível carregar os canais.", color = MaterialTheme.colorScheme.error)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(channels, key = { it.id }) { item ->
-                            Row(Modifier.fillMaxWidth().background(if (selectedChannel?.id == item.id) Color(0xFF3A3019) else Color(0xFF202020), RoundedCornerShape(8.dp))
+                            Row(Modifier.fillMaxWidth().background(if (selectedChannel?.id == item.id) Color(0xFF29251C) else Color(0xFF141414), RoundedCornerShape(8.dp))
                                 .clickable { selectedChannel = item }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 NexusCatalogArtwork(item, Modifier.size(32.dp), contain = true)
                                 Text(item.title, Modifier.padding(start = 8.dp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
@@ -191,7 +191,7 @@ internal fun NexusAgendaScreen(
                     }
                     if (channels.isEmpty() && !loading && !channelError) Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp)
                 }
-                Column(Modifier.weight(0.64f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                Column(Modifier.weight(0.70f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(12.dp)).padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.NotificationsActive, null, tint = AgendaGold, modifier = Modifier.size(18.dp))
                         Text("  Meus programas", Modifier.weight(1f), color = AgendaGold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -210,7 +210,7 @@ internal fun NexusAgendaScreen(
                             }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Star, "Remover favorito", tint = AgendaGold, modifier = Modifier.size(18.dp)) }
                         }
                     } }
-                    HorizontalDivider(color = Color(0xFF3A3324))
+                    HorizontalDivider(color = Color(0xFF292929))
                     val channel = selectedChannel
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -237,12 +237,12 @@ internal fun NexusAgendaScreen(
                                 NexusAgendaReminder(session.userId, it.id, it.title, programme.title, programme.start, programme.end)
                             }
                             val isSaved = reminder != null && saved.any { it.key == reminder.key }
-                            Row(Modifier.fillMaxWidth().background(if (programme.start <= now && programme.end > now) Color(0xFF3A3019) else Color(0xFF202020), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(if (programme.start <= now && programme.end > now) Color(0xFF29251C) else Color(0xFF141414), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${agendaTime(programme.start)}\n${agendaTime(programme.end)}", color = AgendaGold, fontSize = 11.sp, lineHeight = 15.sp)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(programme.title, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (programme.start <= now && programme.end > now) Text("NO AR", color = AgendaGold, fontSize = 10.sp)
+                                    if (programme.start <= now && programme.end > now) Text("● NO AR", color = AgendaGold, fontSize = 10.sp)
                                 }
                                 IconButton(onClick = {
                                     if (reminder != null) {
