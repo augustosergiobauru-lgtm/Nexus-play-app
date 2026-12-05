@@ -24,22 +24,25 @@ import androidx.compose.ui.unit.sp
  * actively unpleasant on a 55" panel at night, so everything here is anchored near-black with
  * a single restrained accent used only for focus and selection.
  */
-private val Accent = Color(0xFF7C93FF)
-private val AccentDim = Color(0xFF4B5DB8)
+// Nexus Play: o acento é o dourado centralizado (antes era o azul do OpenTV).
+// Os tokens completos vivem em NexusTheme; aqui só se garante que o tema base
+// nunca vaze azul para as telas Nexus.
+private val Accent = Color(0xFFE5C465)
+private val AccentDim = Color(0xFF8A6D2E)
 
 private val DarkScheme = darkColorScheme(
     primary = Accent,
     onPrimary = Color(0xFF0A0C14),
     primaryContainer = AccentDim,
     onPrimaryContainer = Color(0xFFE6EAFF),
-    secondary = Color(0xFF9AA3C0),
-    background = Color(0xFF07080C),
-    onBackground = Color(0xFFE8EAF0),
-    surface = Color(0xFF0D0F16),
-    onSurface = Color(0xFFE8EAF0),
-    surfaceVariant = Color(0xFF171A24),
-    onSurfaceVariant = Color(0xFFA8AEC0),
-    outline = Color(0xFF2A2F3D),
+    secondary = Color(0xFFF6CD6B),
+    background = Color(0xFF050506),
+    onBackground = Color(0xFFF7F5F0),
+    surface = Color(0xFF121214),
+    onSurface = Color(0xFFF7F5F0),
+    surfaceVariant = Color(0xFF1A1A1E),
+    onSurfaceVariant = Color(0xFFA9A69E),
+    outline = Color(0xFF2E2A20),
     error = Color(0xFFFF6B6B),
     onError = Color(0xFF1A0505),
 )
@@ -50,7 +53,7 @@ private val DarkScheme = darkColorScheme(
  * explicitly picks Light in settings gets it on any device.
  */
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF3B4FCC),
+    primary = Color(0xFFC98F1F),
     onPrimary = Color.White,
     background = Color(0xFFFBFBFE),
     onBackground = Color(0xFF13141A),
