@@ -123,7 +123,7 @@ internal fun NexusLiveScreen(
                 Text("/  " + when (filter) {
                     "favorites" -> "Favoritos"
                     "recent" -> "Assistidos recentemente"
-                    else -> categories.firstOrNull { it.id == categoryId }?.name ?: "Todos os canais"
+                    else -> categories.firstOrNull { it.id == categoryId }?.name?.replace(Regex("(?i)^canais\\s*[^\\p{L}\\p{N}]*"), "") ?: "Todos os canais"
                 }, Modifier.weight(1f), color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, "Voltar", tint = LiveGold) }
             }
@@ -155,7 +155,7 @@ internal fun NexusLiveScreen(
                         item { LiveCategory("Recentes", filter == "recent") { filter = "recent"; onCategory(null) } }
                         item { LiveCategory("Todos os canais", filter == "all" && categoryId == null) { filter = "all"; onCategory(null) } }
                         items(categories, key = { it.id }) { category ->
-                            LiveCategory(category.name.replace(Regex("(?i)^canais\\s*[-:|]?\\s*"), ""), filter == "all" && categoryId == category.id) { filter = "all"; onCategory(category.id) }
+                            LiveCategory(category.name.replace(Regex("(?i)^canais\\s*[^\\p{L}\\p{N}]*"), ""), filter == "all" && categoryId == category.id) { filter = "all"; onCategory(category.id) }
                         }
                 }
                 Column(Modifier.weight(0.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,6 +225,10 @@ internal fun NexusLiveScreen(
                                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(LiveGold, RoundedCornerShape(3.dp)))
                             }
                         }
+                    }
+                    programmes.filter { it.start > nowSeconds }.minByOrNull { it.start }?.let { next ->
+                        Text("A SEGUIR", color = Color.LightGray, fontSize = 10.sp)
+                        Text(next.title, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { replayMenu = true }, enabled = pastProgrammes.isNotEmpty(), modifier = Modifier.height(36.dp)) {
