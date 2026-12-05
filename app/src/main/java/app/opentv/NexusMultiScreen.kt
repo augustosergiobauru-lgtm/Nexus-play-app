@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.sp
 
 internal data class NexusLiveSlot(val item: NexusCatalog.Item, val url: String)
 
-private val MultiGold = Color(0xFFE5C465)
-private val MultiPanel = Color(0xFF171717)
+private val MultiGold = NexusTheme.Gold
+private val MultiPanel = NexusTheme.Surface
 
 /** Each tile owns its authorized playback session; only the chosen tile has audio. */
 @Composable
@@ -44,15 +44,15 @@ internal fun NexusMultiScreen(
     var audioSlot by remember(slots.size) { mutableIntStateOf(0) }
     var categoryMenu by remember { mutableStateOf(false) }
     BackHandler(onBack = onClose)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(NexusTheme.Background).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 6.dp)) {
         val narrow = maxWidth < 650.dp
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Default.ArrowBack, "Voltar à TV ao vivo", tint = MultiGold)
                 }
-                Text("TELA DIVIDIDA", color = MultiGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("  •  " + slots.size + " canais", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("TELA DIVIDIDA", color = MultiGold, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("  •  " + slots.size + " canais", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 if (!narrow) Text("Toque no vídeo para escolher o som", color = Color.LightGray, fontSize = 11.sp)
             }
             if (narrow) {
@@ -141,8 +141,8 @@ private fun MultiChannelPicker(
     onMenu: (Boolean) -> Unit, onCategory: (String?) -> Unit, busy: Boolean, error: String?,
     more: Boolean, onMore: () -> Unit, onPick: (NexusCatalog.Item) -> Unit, modifier: Modifier
 ) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(MultiPanel).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MultiPanel).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("CANAIS  /  TELA " + (selectedSlot + 1), color = MultiGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Box {
             OutlinedButton(onClick = { onMenu(true) }, modifier = Modifier.fillMaxWidth().height(38.dp),
@@ -165,8 +165,8 @@ private fun MultiChannelPicker(
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             items(channels, key = { it.id }) { channel ->
                 val chosen = slots[selectedSlot]?.item?.id == channel.id
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
-                    .background(if (chosen) Color(0xFF362C19) else Color.Transparent)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(if (chosen) NexusTheme.GoldSoft else Color.Transparent)
                     .clickable { onPick(channel) }.heightIn(min = 42.dp).padding(horizontal = 5.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(30.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF292929)),

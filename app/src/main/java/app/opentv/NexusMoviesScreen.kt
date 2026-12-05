@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-private val MovieGold = Color(0xFFE5C465)
+private val MovieGold = NexusTheme.Gold
 
 @Composable
 fun NexusMoviesScreen(
@@ -40,23 +40,25 @@ fun NexusMoviesScreen(
     val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= grid.layoutInfo.totalItemsCount - 9 } }
     LaunchedEffect(nearEnd, loading, more, items.size) { if (contentLabel != "SÉRIES" && nearEnd && more && !loading && error == null) onMore() }
     val heading = if (favoritesOnly) "Favoritos" else categories.firstOrNull { it.id == categoryId }?.name ?: if (sort == "recent") "Adicionados recentemente" else if (sort == "popular") "Séries populares" else "Tudo"
-    MaterialTheme(colorScheme = darkColorScheme(primary = MovieGold, onPrimary = Color.Black, surface = Color(0xFF191919))) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding()) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = MovieGold, onPrimary = Color.Black, surface = NexusTheme.Surface)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(NexusTheme.Background).safeDrawingPadding()) {
             val landscape = maxWidth > maxHeight
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     NexusBrandMark(Modifier.size(38.dp))
-                    Text(contentLabel, color = MovieGold, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
-                    Text(" /  $heading", color = Color.White, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    OutlinedIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = MovieGold) }
+                    Text(contentLabel, color = MovieGold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 12.dp))
+                    Text(" /  $heading", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).border(1.dp, NexusTheme.LineStrong, RoundedCornerShape(50)).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.ArrowBack, "Voltar", tint = MovieGold)
+                    }
                 }
                 Row(Modifier.weight(1f)) {
-                    Column(Modifier.fillMaxHeight().width(if (landscape) 190.dp else 125.dp).background(Color(0xFF151515)).padding(10.dp)) {
+                    Column(Modifier.fillMaxHeight().width(if (landscape) 216.dp else 125.dp).clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).padding(10.dp)) {
                         NexusSearchField(query, onQuery)
                         var menu by remember { mutableStateOf(false) }
                         Box {
-                            OutlinedButton(onClick = { menu = true }, contentPadding = PaddingValues(7.dp), modifier = Modifier.fillMaxWidth()) {
-                                Text("Ordem: " + when(sort) { "az" -> "A–Z"; "za" -> "Z–A"; "default" -> "Padrão"; "popular" -> "Populares"; else -> "Recentes" }, fontSize = 11.sp)
+                            Box(Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(999.dp)).background(NexusTheme.Surface2).border(1.dp, NexusTheme.Line, RoundedCornerShape(999.dp)).clickable { menu = true }, contentAlignment = Alignment.Center) {
+                                Text("Ordem: " + when(sort) { "az" -> "A–Z"; "za" -> "Z–A"; "default" -> "Padrão"; "popular" -> "Populares"; else -> "Recentes" }, fontSize = 13.sp, color = MovieGold, fontWeight = FontWeight.Bold)
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 (listOf("default" to "Padrão", "recent" to "Recentes") + (if (contentLabel == "SÉRIES") listOf("popular" to "Populares") else emptyList()) + listOf("az" to "A–Z", "za" to "Z–A")).forEach { (key, label) ->
@@ -76,11 +78,11 @@ fun NexusMoviesScreen(
                         if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MovieGold)
                         error?.let { Text(it, color = Color(0xFFFFB4AB), modifier = Modifier.padding(8.dp)); TextButton(onClick = onMore) { Text("Tentar novamente") } }
                         if (items.isEmpty() && !loading && error == null) Text("Nenhum conteúdo encontrado.", color = Color.LightGray, modifier = Modifier.padding(16.dp))
-                        LazyVerticalGrid(columns = if (landscape) GridCells.Fixed(4) else GridCells.Adaptive(100.dp), state = grid, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.weight(1f)) {
+                        LazyVerticalGrid(columns = if (landscape) GridCells.Fixed(4) else GridCells.Adaptive(100.dp), state = grid, contentPadding = PaddingValues(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f)) {
                             items(items, key = { it.id }) { movie ->
                                 Column(Modifier.clickable { if (contentLabel == "SÉRIES" || selectedId == movie.id) onPlay(movie) else selectedId = movie.id }) {
                                     MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.61f), selected?.id == movie.id)
-                                    Text(movie.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                                    Text(homeTitle(movie), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
                                     if (!landscape && selectedId == movie.id) {
                                         TextButton(onClick = { onPlay(movie) }, enabled = !busy) { Text(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir") }
                                         TextButton(onClick = { onFavorite(movie) }) { Text(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar") }
@@ -90,13 +92,20 @@ fun NexusMoviesScreen(
                             if (more) item(span = { GridItemSpan(maxLineSpan) }) { TextButton(onClick = onMore, enabled = !loading) { Text(if (loading) "Carregando…" else "Carregar mais") } }
                         }
                     }
-                    if (landscape) Column(Modifier.width(205.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                    if (landscape) Column(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         selected?.let { movie ->
-                            MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.67f))
-                            Text(movie.title, color = MovieGold, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp))
-                            Button(onClick = { onPlay(movie) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PlayArrow, null); Text(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir") }
-                            OutlinedButton(onClick = { onFavorite(movie) }, modifier = Modifier.fillMaxWidth()) { Text(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar") }
-                            movie.synopsis?.let { Text(it, color = Color.LightGray, fontSize = 13.sp) }
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).border(1.dp, NexusTheme.Line, RoundedCornerShape(14.dp))) {
+                                MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.67f))
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(movie.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    NexusGoldButton(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir", onClick = { onPlay(movie) }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                                    NexusGhostButton(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar", onClick = { onFavorite(movie) }, modifier = Modifier.fillMaxWidth())
+                                    movie.synopsis?.let { Text(it, color = NexusTheme.Muted, fontSize = 13.sp, lineHeight = 20.sp) }
+                                }
+                            }
+                        } ?: Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).padding(20.dp)) {
+                            Text("Selecione um título", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("Toque em uma capa para ver a sinopse e assistir.", color = NexusTheme.Muted, fontSize = 13.sp)
                         }
                     }
                 }
@@ -107,15 +116,20 @@ fun NexusMoviesScreen(
 
 @Composable
 private fun MovieCategory(label: String, active: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(3.dp).height(15.dp).background(if (active) MovieGold else Color.Transparent))
-        Text(label, color = if (active) MovieGold else Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .then(if (active) Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold))) else Modifier)
+            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 11.dp),
+    ) {
+        Text(label, color = if (active) Color(0xFF171106) else Color.LightGray, fontSize = 13.sp,
+            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun MoviePoster(movie: NexusCatalog.Item, modifier: Modifier, selected: Boolean = false) {
-    Box(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF242018)).then(if (selected) Modifier.border(2.dp, MovieGold, RoundedCornerShape(9.dp)) else Modifier), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF242018)).then(if (selected) Modifier.border(2.dp, MovieGold, RoundedCornerShape(12.dp)) else Modifier.border(1.dp, NexusTheme.Line, RoundedCornerShape(12.dp))), contentAlignment = Alignment.Center) {
         Icon(Icons.Default.Movie, null, tint = MovieGold.copy(alpha = 0.4f), modifier = Modifier.size(34.dp))
         AsyncImage(model = movie.logoUrl, contentDescription = movie.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
