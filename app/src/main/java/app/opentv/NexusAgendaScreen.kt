@@ -164,41 +164,50 @@ internal fun NexusAgendaScreen(
             Row(Modifier.fillMaxSize().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Painel esquerdo mais largo e com menos cromo no topo: a lista de
                 // canais ocupa quase toda a altura e mostra vários itens de uma vez.
-                Column(Modifier.weight(0.40f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(14.dp)).padding(10.dp)) {
-                    NexusSearchField(query, { query = it })
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Canais", fontSize = 11.sp) })
-                        FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("Favoritos", fontSize = 11.sp) })
-                    }
-                    Box {
-                        OutlinedButton(onClick = { categoryMenu = true }, modifier = Modifier.fillMaxWidth().height(34.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(categories.firstOrNull { it.id == categoryId }?.name ?: "Todas as categorias", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Painel esquerdo igual ao do Ao Vivo: UMA única LazyColumn
+                // contendo busca, filtros e canais. Antes o painel era uma
+                // Column com cabeçalho fixo (busca + filtros + categorias,
+                // ~140dp) e uma LazyColumn aninhada com weight(1f) embaixo:
+                // em paisagem o painel tem só ~280dp, então a lista ficava
+                // com ~140dp de altura — 2 ou 3 canais visíveis — e cada
+                // gesto só andava 1 linha. Agora o cabeçalho rola junto com
+                // a lista, que ocupa o painel inteiro e rola livre, como no
+                // Ao Vivo.
+                LazyColumn(Modifier.weight(0.40f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(14.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                    item { NexusSearchField(query, { query = it }) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Canais", fontSize = 11.sp) })
+                            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("Favoritos", fontSize = 11.sp) })
                         }
-                        DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-                            DropdownMenuItem(text = { Text("Todas as categorias") }, onClick = { categoryId = null; categoryMenu = false })
-                            categories.forEach { category ->
-                                DropdownMenuItem(text = { Text(category.name) }, onClick = { categoryId = category.id; categoryMenu = false })
+                    }
+                    item {
+                        Box {
+                            OutlinedButton(onClick = { categoryMenu = true }, modifier = Modifier.fillMaxWidth().height(34.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text(categories.firstOrNull { it.id == categoryId }?.name ?: "Todas as categorias", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+                                DropdownMenuItem(text = { Text("Todas as categorias") }, onClick = { categoryId = null; categoryMenu = false })
+                                categories.forEach { category ->
+                                    DropdownMenuItem(text = { Text(category.name) }, onClick = { categoryId = category.id; categoryMenu = false })
+                                }
                             }
                         }
                     }
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AgendaGold)
-                    if (channelError) Text("Não foi possível carregar os canais.", color = MaterialTheme.colorScheme.error)
-                    // Lista rolável ocupando toda a altura restante, com linhas
-                    // compactas (arte 28dp) para caberem vários canais na tela.
-                    LazyColumn(Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                        items(channels, key = { it.id }) { item ->
-                            Row(Modifier.fillMaxWidth().background(if (selectedChannel?.id == item.id) NexusTheme.GoldSoft else Color(0xFF202020), RoundedCornerShape(10.dp))
-                                .border(1.dp, if (selectedChannel?.id == item.id) AgendaGold else Color.Transparent, RoundedCornerShape(10.dp))
-                                .clickable { selectedChannel = item }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                NexusCatalogArtwork(item, Modifier.size(28.dp), contain = true)
-                                Text(item.title, Modifier.padding(start = 8.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 15.sp)
-                            }
-                        }
-                        if (more && !loading) item {
-                            TextButton(onClick = { page++ }) { Text("Carregar mais canais", color = AgendaGold) }
+                    if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = AgendaGold) }
+                    if (channelError) item { Text("Não foi possível carregar os canais.", color = MaterialTheme.colorScheme.error) }
+                    items(channels, key = { it.id }) { item ->
+                        Row(Modifier.fillMaxWidth().background(if (selectedChannel?.id == item.id) NexusTheme.GoldSoft else Color(0xFF202020), RoundedCornerShape(10.dp))
+                            .border(1.dp, if (selectedChannel?.id == item.id) AgendaGold else Color.Transparent, RoundedCornerShape(10.dp))
+                            .clickable { selectedChannel = item }.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NexusCatalogArtwork(item, Modifier.size(28.dp), contain = true)
+                            Text(item.title, Modifier.padding(start = 8.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 15.sp)
                         }
                     }
-                    if (channels.isEmpty() && !loading && !channelError) Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp)
+                    if (more && !loading) item {
+                        TextButton(onClick = { page++ }) { Text("Carregar mais canais", color = AgendaGold) }
+                    }
+                    if (channels.isEmpty() && !loading && !channelError) item { Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp) }
                 }
                 Column(Modifier.weight(0.60f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(14.dp)).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
