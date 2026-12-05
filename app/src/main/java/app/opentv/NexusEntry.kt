@@ -32,13 +32,13 @@ fun NexusEntry() {
         }
         owner as? android.app.Activity
     }
-    val orientation = if (session != null || isRunningOnTelevision(context)) {
+    val orientation = if (isRunningOnTelevision(context)) {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     } else {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
     SideEffect {
-        if (activity != null && activity.requestedOrientation != orientation) {
+        if (session == null && activity != null && activity.requestedOrientation != orientation) {
             activity.requestedOrientation = orientation
         }
     }

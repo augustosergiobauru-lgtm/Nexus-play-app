@@ -34,7 +34,7 @@ fun NexusHomeScreen(
     catalog: NexusCatalog = remember { NexusSupabase.catalog() }
 ) {
     val gold = Color(0xFFE5C465)
-    val tabs = listOf("Início", "Ao Vivo", "Filmes", "Séries", "Mais")
+    val tabs = listOf("Início", "Ao Vivo", "Filmes", "Séries", "Mais", "Agenda")
     var selected by remember { mutableStateOf(0) }
     val handler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var items by remember(session) { mutableStateOf(emptyList<NexusCatalog.Item>()) }
@@ -96,6 +96,26 @@ fun NexusHomeScreen(
     var parentalDialog by remember { mutableStateOf(false) }
     val prefs = remember(session.userId) { context.getSharedPreferences("nexus_favorites_" + session.userId, android.content.Context.MODE_PRIVATE) }
     var favorites by remember(session.userId) { mutableStateOf(prefs.getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
+    val watchHistory = remember(session.userId) { NexusWatchHistory(context, session.userId) }
+    var recentIds by remember(session.userId) { mutableStateOf(emptyList<String>()) }
+    var personalItems by remember(session.userId) { mutableStateOf(emptyList<NexusCatalog.Item>()) }
+    LaunchedEffect(selected) {
+        if (selected == 0) recentIds = watchHistory.recent().filter { it.positionMs > 0 }.map { it.id }.take(40)
+    }
+    DisposableEffect(session, favorites, recentIds, selected) {
+        val alive = java.util.concurrent.atomic.AtomicBoolean(true)
+        val ids = (recentIds + favorites).distinct().filter { it.matches(Regex("[0-9a-fA-F-]{36}")) }.take(100)
+        val calls = mutableListOf<okhttp3.Call>()
+        personalItems = emptyList()
+        if (selected == 0 && ids.isNotEmpty()) {
+            listOf("movie", "series").forEach { type ->
+                catalog.page(session, contentType = type, ids = ids, seriesShows = type == "series") { result ->
+                    handler.post { if (alive.get()) result.onSuccess { personalItems = (personalItems + it).distinctBy { entry -> entry.id } } }
+                }?.let { calls.add(it) }
+            }
+        }
+        onDispose { alive.set(false); calls.forEach { it.cancel() } }
+    }
     var favoritesOnly by remember { mutableStateOf(false) }
     var seriesDetail by remember(session.userId) { mutableStateOf<NexusCatalog.Item?>(null) }
 
@@ -250,6 +270,17 @@ fun NexusHomeScreen(
     val currentPlayback = playingItem
     val currentUrl = playbackUrl
     val livePlayback = currentPlayback?.type?.lowercase() in setOf("live", "channel", "tv")
+    val activity = remember(context) {
+        var owner = context
+        while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
+        owner as? android.app.Activity
+    }
+    val orientation = if (selected != 0 || currentPlayback != null || isRunningOnTelevision(context))
+        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+    SideEffect {
+        if (activity != null && activity.requestedOrientation != orientation) activity.requestedOrientation = orientation
+    }
     if (currentPlayback != null && currentUrl != null && !livePlayback) {
         androidx.activity.compose.BackHandler { playingItem = null; playbackUrl = null }
         NexusPlaybackScreen(session, currentPlayback, currentUrl) {
@@ -331,6 +362,11 @@ fun NexusHomeScreen(
         )
         return
     }
+    if (selected == 5) {
+        androidx.activity.compose.BackHandler { selected = 0 }
+        NexusAgendaScreen(onBack = { selected = 0 }, onLive = { selected = 1 })
+        return
+    }
     if (selected == 4) {
         androidx.activity.compose.BackHandler { selected = 0 }
         NexusSettingsScreen(session, onParental = { parentalDialog = true }, onExit = onExit, onBack = { selected = 0 })
@@ -347,12 +383,12 @@ fun NexusHomeScreen(
         Scaffold(
             containerColor = Color(0xFF080808),
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF101010), modifier = Modifier.height(64.dp)) {
+                NavigationBar(containerColor = Color(0xFF101010), modifier = Modifier.height(if (compactHome) 52.dp else 64.dp)) {
                     tabs.forEachIndexed { index, name ->
                         NavigationBarItem(
                             selected = selected == index,
                             onClick = { selected = index; seriesDetail = null; favoritesOnly = false; query = "" },
-                            icon = { Icon(listOf(Icons.Filled.Home, Icons.Filled.LiveTv, Icons.Filled.Movie, Icons.Filled.VideoLibrary, Icons.Filled.MoreHoriz)[index], contentDescription = name) },
+                            icon = { Icon(listOf(Icons.Filled.Home, Icons.Filled.LiveTv, Icons.Filled.Movie, Icons.Filled.VideoLibrary, Icons.Filled.MoreHoriz, Icons.Filled.DateRange)[index], contentDescription = name) },
                             label = { Text(name, fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = gold, selectedTextColor = gold, indicatorColor = Color(0xFF332A16), unselectedIconColor = Color.Gray, unselectedTextColor = Color.Gray)
                         )
@@ -362,7 +398,7 @@ fun NexusHomeScreen(
         ) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 6.dp)
-                    .then(if (compactHome) Modifier else Modifier.verticalScroll(rememberScrollState())),
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (compactHome) 4.dp else 10.dp)
             ) {
                 val detail = seriesDetail
@@ -383,9 +419,9 @@ fun NexusHomeScreen(
                     return@Column
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    NexusBrandMark(Modifier.size(36.dp))
+                    NexusBrandMark(Modifier.size(if (compactHome) 30.dp else 36.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("NEXUS PLAY", color = gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("NEXUS PLAY", color = gold, fontSize = if (compactHome) 19.sp else 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = { selected = 4 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
                 }
                 if (playbackBusy) {
@@ -396,13 +432,13 @@ fun NexusHomeScreen(
                 if (selected != 0) Text(tabs[selected], style = MaterialTheme.typography.headlineSmall)
                 if (selected == 0) {
                     NexusHomeDashboard(
-                        items = homeItems.filter { it.type != "series" && allowed(it) } + NexusSeries.shows(homeItems.filter { it.type == "series" && allowed(it) }), loading = homeLoading, failed = homeFailed,
-                        busy = playbackBusy, onRetry = { homeRetry++ },
+                        items = ((homeItems + personalItems).filter { it.type != "series" && allowed(it) } + NexusSeries.shows((homeItems + personalItems).filter { it.type == "series" && allowed(it) })).distinctBy { it.id }, loading = homeLoading, failed = homeFailed,
+                        busy = playbackBusy, onRetry = { homeRetry++ }, favorites = favorites, recentIds = recentIds,
                         onOpen = { entry ->
                             if (entry.type == "series") { selected = 3; seriesDetail = entry } else play(entry)
                         },
                         onBrowse = { selected = it },
-                        modifier = if (compactHome) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 val sections = when (selected) {

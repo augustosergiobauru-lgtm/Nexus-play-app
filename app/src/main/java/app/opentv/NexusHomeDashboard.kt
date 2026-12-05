@@ -39,6 +39,7 @@ internal fun homeTitle(item: NexusCatalog.Item): String =
 internal fun NexusHomeDashboard(
     items: List<NexusCatalog.Item>, loading: Boolean, failed: Boolean, busy: Boolean,
     onRetry: () -> Unit, onOpen: (NexusCatalog.Item) -> Unit, onBrowse: (Int) -> Unit,
+    favorites: Set<String> = emptySet(), recentIds: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val movies = items.filter { it.type == "movie" }.distinctBy { homeTitle(it).lowercase() }
@@ -64,8 +65,8 @@ internal fun NexusHomeDashboard(
     }
     BoxWithConstraints(modifier) {
     // The parent supplies the remaining height after branding and navigation.
-    val heroHeight = if (landscape) maxHeight * .48f else 340.dp
-    val railHeight = if (landscape) maxHeight - heroHeight - 12.dp else 230.dp
+    val heroHeight = if (landscape) 200.dp else 340.dp
+
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (landscape) 2.dp else 10.dp)) {
     val pager = rememberPagerState(pageCount = { highlights.size })
     HorizontalPager(state = pager, key = { highlights[it].id }, modifier = Modifier.fillMaxWidth().testTag("home-highlights")) { index ->
@@ -95,15 +96,15 @@ internal fun NexusHomeDashboard(
                 Text(if (item.type == "series") "SÉRIE EM DESTAQUE" else "FILME EM DESTAQUE",
                     color = HomeGold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(if (landscape) 2.dp else 8.dp))
-                Text(homeTitle(item), color = Color.White, fontSize = if (landscape) 18.sp else 30.sp,
-                    lineHeight = if (landscape) 21.sp else 34.sp, fontWeight = FontWeight.Bold,
-                    maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("featured-title-$index"))
+                Text(homeTitle(item), color = Color.White, fontSize = if (landscape) 28.sp else 30.sp,
+                    lineHeight = if (landscape) 32.sp else 34.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("featured-title-$index"))
                 if (!item.synopsis.isNullOrBlank()) {
                     Spacer(Modifier.height(if (landscape) 2.dp else 6.dp))
                     Text(item.synopsis, color = Color(0xFFD0D0D0), fontSize = 12.sp, maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
-                Button(onClick = { onOpen(item) }, enabled = !busy, modifier = if (landscape) Modifier.height(30.dp) else Modifier,
+                Button(onClick = { onOpen(item) }, enabled = !busy, modifier = Modifier.height(42.dp),
                     shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = HomeGold, contentColor = Color.Black)) {
                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(19.dp))
@@ -128,10 +129,10 @@ internal fun NexusHomeDashboard(
             TextButton(onClick = onRetry) { Text("Recarregar", color = HomeGold, fontSize = 11.sp) }
         }
     }
-    val rails: @Composable RowScope.() -> Unit = {
-    listOf(Triple("FILMES EM DESTAQUE", movies, 2), Triple("SÉRIES EM DESTAQUE", series, 3)).forEach { (title, entries, tab) ->
+    val rails: @Composable () -> Unit = {
+    listOf(Triple("CONTINUE ASSISTINDO", recentIds.mapNotNull { id -> items.firstOrNull { it.id == id } }, 2), Triple("MINHA LISTA", items.filter { it.id in favorites }, 2), Triple("FILMES EM DESTAQUE", movies, 2), Triple("SÉRIES EM DESTAQUE", series, 3)).forEach { (title, entries, tab) ->
         if (entries.isNotEmpty()) {
-            Column(if (landscape) Modifier.weight(1f).height(railHeight) else Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -140,13 +141,13 @@ internal fun NexusHomeDashboard(
                     Text(title, color = HomeGold, fontSize = if (landscape) 13.sp else 15.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                TextButton(onClick = { onBrowse(tab) }, modifier = Modifier.height(32.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Ver todos  ›", color = HomeGold, fontSize = 12.sp) }
+                if (title == "FILMES EM DESTAQUE" || title == "SÉRIES EM DESTAQUE") TextButton(onClick = { onBrowse(tab) }, modifier = Modifier.height(32.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Ver todos  ›", color = HomeGold, fontSize = 12.sp) }
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().testTag("home-rail-$tab")) {
                 items(entries.take(24), key = { it.id }) { entry ->
                     Column(Modifier.width(if (landscape) 128.dp else 118.dp).clickable(enabled = !busy) { onOpen(entry) }) {
-                        AsyncImage(model = entry.logoUrl, contentDescription = homeTitle(entry), contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth().height(if (landscape) (railHeight - 54.dp).coerceAtLeast(1.dp) else 166.dp)
+                        AsyncImage(model = entry.logoUrl, contentDescription = homeTitle(entry), contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(if (landscape) 170.dp else 166.dp)
                                 .clip(RoundedCornerShape(9.dp)).background(Color(0xFF202020)))
                         Text(homeTitle(entry), color = Color(0xFFDEDEDE), fontSize = 11.sp, lineHeight = 15.sp,
                             maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (landscape) 2.dp else 6.dp))
@@ -157,14 +158,7 @@ internal fun NexusHomeDashboard(
     }
     }
     }
-    if (landscape) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), content = rails)
-    } else {
-        Row(Modifier.fillMaxWidth()) {
-            val rowScope = this
-            Column { rails(rowScope) }
-        }
+    rails()
     }
-    }
-    }
+}
 }

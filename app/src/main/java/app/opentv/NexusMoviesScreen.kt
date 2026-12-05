@@ -40,18 +40,18 @@ fun NexusMoviesScreen(
     val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= grid.layoutInfo.totalItemsCount - 9 } }
     LaunchedEffect(nearEnd, loading, more, items.size) { if (contentLabel != "SÉRIES" && nearEnd && more && !loading && error == null) onMore() }
     val heading = if (favoritesOnly) "Favoritos" else categories.firstOrNull { it.id == categoryId }?.name ?: if (sort == "recent") "Adicionados recentemente" else if (sort == "popular") "Séries populares" else "Tudo"
-    MaterialTheme(colorScheme = darkColorScheme(primary = MovieGold, onPrimary = Color.Black, surface = Color(0xFF191919))) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding()) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = MovieGold, onPrimary = Color.Black, surface = Color(0xFF19191E))) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF09090B)).safeDrawingPadding()) {
             val landscape = maxWidth > maxHeight
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     NexusBrandMark(Modifier.size(38.dp))
                     Text(contentLabel, color = MovieGold, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
                     Text(" /  $heading", color = Color.White, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     OutlinedIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = MovieGold) }
                 }
                 Row(Modifier.weight(1f)) {
-                    Column(Modifier.fillMaxHeight().width(if (landscape) 190.dp else 125.dp).background(Color(0xFF151515)).padding(10.dp)) {
+                    Column(Modifier.fillMaxHeight().width(if (landscape) 150.dp else 125.dp).background(Color(0xFF15151A)).padding(10.dp)) {
                         NexusSearchField(query, onQuery)
                         var menu by remember { mutableStateOf(false) }
                         Box {
@@ -76,10 +76,10 @@ fun NexusMoviesScreen(
                         if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MovieGold)
                         error?.let { Text(it, color = Color(0xFFFFB4AB), modifier = Modifier.padding(8.dp)); TextButton(onClick = onMore) { Text("Tentar novamente") } }
                         if (items.isEmpty() && !loading && error == null) Text("Nenhum conteúdo encontrado.", color = Color.LightGray, modifier = Modifier.padding(16.dp))
-                        LazyVerticalGrid(columns = if (landscape) GridCells.Fixed(4) else GridCells.Adaptive(100.dp), state = grid, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.weight(1f)) {
+                        LazyVerticalGrid(columns = if (landscape) GridCells.Adaptive(100.dp) else GridCells.Adaptive(100.dp), state = grid, contentPadding = PaddingValues(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             items(items, key = { it.id }) { movie ->
                                 Column(Modifier.clickable { if (contentLabel == "SÉRIES" || selectedId == movie.id) onPlay(movie) else selectedId = movie.id }) {
-                                    MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.61f), selected?.id == movie.id)
+                                    MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.67f), selected?.id == movie.id)
                                     Text(movie.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                                     if (!landscape && selectedId == movie.id) {
                                         TextButton(onClick = { onPlay(movie) }, enabled = !busy) { Text(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir") }
@@ -90,7 +90,7 @@ fun NexusMoviesScreen(
                             if (more) item(span = { GridItemSpan(maxLineSpan) }) { TextButton(onClick = onMore, enabled = !loading) { Text(if (loading) "Carregando…" else "Carregar mais") } }
                         }
                     }
-                    if (landscape) Column(Modifier.width(205.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                    if (landscape) Column(Modifier.width(180.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp)) {
                         selected?.let { movie ->
                             MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.67f))
                             Text(movie.title, color = MovieGold, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp))
@@ -115,7 +115,7 @@ private fun MovieCategory(label: String, active: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun MoviePoster(movie: NexusCatalog.Item, modifier: Modifier, selected: Boolean = false) {
-    Box(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF242018)).then(if (selected) Modifier.border(2.dp, MovieGold, RoundedCornerShape(9.dp)) else Modifier), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF211E1B)).then(if (selected) Modifier.border(2.dp, MovieGold, RoundedCornerShape(9.dp)) else Modifier), contentAlignment = Alignment.Center) {
         Icon(Icons.Default.Movie, null, tint = MovieGold.copy(alpha = 0.4f), modifier = Modifier.size(34.dp))
         AsyncImage(model = movie.logoUrl, contentDescription = movie.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
