@@ -91,6 +91,26 @@ fun NexusHomeScreen(
     }
     var query by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
+    // Orientation: the Home rotates freely (portrait + landscape); every other
+    // tab locks the phone to landscape. TVs always stay landscape.
+    // On the Home, an explicit landscape request (e.g. set by a test) is left
+    // alone; only the landscape lock left by another tab is released.
+    val homeActivity = remember(context) {
+        var owner = context
+        while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
+        owner as? android.app.Activity
+    }
+    SideEffect {
+        val activity = homeActivity ?: return@SideEffect
+        val target = when {
+            isRunningOnTelevision(context) -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            selected != 0 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            activity.requestedOrientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ->
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            else -> return@SideEffect
+        }
+        if (activity.requestedOrientation != target) activity.requestedOrientation = target
+    }
     LaunchedEffect(session.userId) { NexusAgendaReminders.activate(context, session.userId) }
     val parental = remember(session.userId) { NexusParental(context, session.userId) }
     var adultUnlocked by remember(session.userId) { mutableStateOf(false) }
@@ -489,6 +509,28 @@ fun NexusHomeScreen(
         NexusSettingsScreen(session, onParental = { parentalDialog = true }, onExit = onExit, onBack = { selected = 0 })
         return
     }
+    // Home rows, composed from data that already exists: watch history for
+    // "Continue assistindo" and the saved favorites for "Minha lista".
+    // History only stores a position in ms (no duration), so no progress
+    // percentage is shown; tapping an item resumes it through play().
+    val homeDisplayItems = remember(homeItems, adultUnlocked) {
+        homeItems.filter { it.type != "series" && allowed(it) } +
+            NexusSeries.shows(homeItems.filter { it.type == "series" && allowed(it) })
+    }
+    val watchHistory = remember(session.userId) { NexusWatchHistory(context, session.userId) }
+    val continueItems = remember(homeDisplayItems, selected) {
+        watchHistory.recent().mapNotNull { entry ->
+            homeDisplayItems.firstOrNull { it.id == entry.id }
+        }.distinctBy { it.id }.take(8)
+    }
+    val favoriteItems = remember(homeDisplayItems, favorites) {
+        homeDisplayItems.filter { it.id in favorites }
+            .distinctBy { homeTitle(it).lowercase() }.take(12)
+    }
+    fun toggleFavorite(item: NexusCatalog.Item) {
+        favorites = if (item.id in favorites) favorites - item.id else favorites + item.id
+        prefs.edit().putStringSet("ids", favorites.toSet()).apply()
+    }
     Row(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         if (!showLive || !liveExpanded) Box(if (showLive) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxSize()) {
     MaterialTheme(colorScheme = darkColorScheme(
@@ -496,10 +538,37 @@ fun NexusHomeScreen(
         background = Color(0xFF080808), surface = Color(0xFF171717)
     )) {
         val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-        val compactHome = selected == 0 && seriesDetail == null && configuration.screenWidthDp > configuration.screenHeightDp
+        val landscape = configuration.screenWidthDp > configuration.screenHeightDp
+        val compactHome = selected == 0 && seriesDetail == null && landscape
         Scaffold(
             containerColor = Color(0xFF080808),
+            topBar = {
+                // Premium top navigation in landscape (Home): brand + tab pills.
+                // In portrait the bottom navigation below is used instead.
+                if (landscape) {
+                    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NexusBrandMark(Modifier.size(36.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("NEXUS PLAY", color = gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(16.dp))
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            tabs.forEachIndexed { index, name ->
+                                val active = selected == index
+                                Box(Modifier.clip(RoundedCornerShape(50))
+                                    .background(if (active) gold else Color(0xFF171717))
+                                    .clickable { selected = index; seriesDetail = null; favoritesOnly = false; query = "" }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                    Text(name, color = if (active) Color.Black else Color.LightGray, fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        }
+                        IconButton(onClick = { selected = 5 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
+                    }
+                }
+            },
             bottomBar = {
+                if (!landscape) {
                 NavigationBar(containerColor = Color(0xFF101010), modifier = Modifier.height(64.dp)) {
                     tabs.forEachIndexed { index, name ->
                         NavigationBarItem(
@@ -510,6 +579,7 @@ fun NexusHomeScreen(
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = gold, selectedTextColor = gold, indicatorColor = Color(0xFF332A16), unselectedIconColor = Color.Gray, unselectedTextColor = Color.Gray)
                         )
                     }
+                }
                 }
             }
         ) { padding ->
@@ -535,11 +605,13 @@ fun NexusHomeScreen(
                     Text(detail.synopsis ?: "Sinopse não disponível no catálogo.", color = Color.LightGray)
                     return@Column
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NexusBrandMark(Modifier.size(36.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("NEXUS PLAY", color = gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { selected = 5 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
+                if (!landscape) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NexusBrandMark(Modifier.size(36.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("NEXUS PLAY", color = gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { selected = 5 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
+                    }
                 }
                 if (playbackBusy) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = gold)
@@ -549,8 +621,10 @@ fun NexusHomeScreen(
                 if (selected != 0) Text(tabs[selected], style = MaterialTheme.typography.headlineSmall)
                 if (selected == 0) {
                     NexusHomeDashboard(
-                        items = homeItems.filter { it.type != "series" && allowed(it) } + NexusSeries.shows(homeItems.filter { it.type == "series" && allowed(it) }), loading = homeLoading, failed = homeFailed,
+                        items = homeDisplayItems, loading = homeLoading, failed = homeFailed,
                         busy = playbackBusy, onRetry = { homeRetry++ },
+                        continueItems = continueItems, favoriteItems = favoriteItems,
+                        favorites = favorites, onToggleFavorite = { toggleFavorite(it) },
                         onOpen = { entry ->
                             if (entry.type == "series") { selected = 3; seriesDetail = entry } else play(entry)
                         },
