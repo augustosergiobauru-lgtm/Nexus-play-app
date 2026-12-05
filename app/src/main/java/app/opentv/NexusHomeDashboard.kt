@@ -62,7 +62,7 @@ internal fun NexusHomeDashboard(
             val item = highlights[index]
             Box(Modifier.fillMaxWidth().height(if (wide) (config.screenHeightDp * .40f).dp.coerceIn(112.dp, 210.dp) else 270.dp).background(Color(0xFF161412))) {
                 AsyncImage(model = item.logoUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    alignment = Alignment.Center, modifier = Modifier.fillMaxHeight().fillMaxWidth(if (wide) .67f else .87f).align(Alignment.CenterEnd))
+                    alignment = Alignment.TopCenter, modifier = Modifier.fillMaxHeight().fillMaxWidth(if (wide) .67f else .87f).align(Alignment.CenterEnd))
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, .28f to Color.Black.copy(alpha = .96f), .53f to Color.Black.copy(alpha = .56f), 1f to Color.Transparent)))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .7f to Color.Transparent, 1f to Color.Black)))
                 Column(Modifier.fillMaxHeight().fillMaxWidth(if (wide) .49f else .80f)
