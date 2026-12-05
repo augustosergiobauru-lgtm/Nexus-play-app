@@ -23,11 +23,20 @@ object PipState {
     /** Whether playback is currently going — no point PiP-ing a paused/black screen. */
     @Volatile var isPlaying: Boolean = false
 
+    /** onStop can arrive before the PiP mode callback during the home gesture. */
+    @Volatile private var enteringPip: Boolean = false
+
+    val keepsPlayback: Boolean get() = enteringPip || _inPip.value
+
+    fun beginEntry() { enteringPip = true }
+    fun cancelEntry() { enteringPip = false }
+
     /** Set by the Activity from onPictureInPictureModeChanged; the player hides its chrome on it. */
     private val _inPip = MutableStateFlow(false)
     val inPip: StateFlow<Boolean> = _inPip.asStateFlow()
 
     fun setInPip(value: Boolean) {
+        enteringPip = false
         _inPip.value = value
     }
 }

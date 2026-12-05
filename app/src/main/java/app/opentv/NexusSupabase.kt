@@ -20,6 +20,10 @@ object NexusSupabase {
 
     fun catalog() = NexusCatalog(SUPABASE_URL, SUPABASE_ANON_KEY)
 
+    internal fun liveGuide() = NexusLiveGuide(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+    internal fun cloudHistory() = NexusCloudHistory(SUPABASE_URL, SUPABASE_ANON_KEY)
+
     fun auth() = NexusAuth(SUPABASE_URL, SUPABASE_ANON_KEY)
 
     fun entitlement() = NexusEntitlement(SUPABASE_URL, SUPABASE_ANON_KEY)

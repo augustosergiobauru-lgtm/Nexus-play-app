@@ -22,7 +22,11 @@ fun NexusEntry() {
     var restoring by remember { mutableStateOf(true) }
     var restoreError by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
-    fun signOut() { store.clear(); session = null }
+    fun signOut() {
+        session?.let { NexusAgendaReminders.deactivate(context, it.userId) }
+        store.clear()
+        session = null
+    }
     // Keep phones upright for sign-in and switch immediately after authentication.
     // TVs always remain in landscape, including on the login screen.
     val activity = remember(context) {
@@ -32,13 +36,13 @@ fun NexusEntry() {
         }
         owner as? android.app.Activity
     }
-    val orientation = if (isRunningOnTelevision(context)) {
+    val orientation = if (session != null || isRunningOnTelevision(context)) {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     } else {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
     SideEffect {
-        if (session == null && activity != null && activity.requestedOrientation != orientation) {
+        if (activity != null && activity.requestedOrientation != orientation) {
             activity.requestedOrientation = orientation
         }
     }

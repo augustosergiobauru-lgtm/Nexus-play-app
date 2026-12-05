@@ -128,6 +128,10 @@ class MainActivity : ComponentActivity() {
     private fun handlePlayIntent(intent: Intent?) {
         val id = intent?.getLongExtra(EXTRA_PLAY_CHANNEL, 0L) ?: 0L
         if (id != 0L) app.opentv.core.PlayRequests.request(id)
+        val nexusId = intent?.getStringExtra(EXTRA_NEXUS_CHANNEL_ID)
+        if (nexusId?.matches(Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")) == true) {
+            NexusAgendaSignals.openChannel(nexusId)
+        }
         val recId = intent?.getLongExtra(EXTRA_WATCH_RECORDING, 0L) ?: 0L
         if (recId != 0L) {
             app.opentv.core.RecordingSignals.requestWatch(recId, System.currentTimeMillis())
@@ -153,14 +157,16 @@ class MainActivity : ComponentActivity() {
 
     /** Explicit request from the player's PiP button — no eligibility guard, the user asked. */
     fun enterPipNow() {
-        if (!supportsPip()) return
-        runCatching {
+        if (!supportsPip() || isInPictureInPictureMode) return
+        app.opentv.core.PipState.beginEntry()
+        val entered = runCatching {
             enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
                     .setAspectRatio(Rational(16, 9))
                     .build(),
             )
-        }
+        }.getOrDefault(false)
+        if (!entered) app.opentv.core.PipState.cancelEntry()
     }
 
     fun pipSupported(): Boolean = supportsPip()
@@ -176,6 +182,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** A reminder notification carries the channel to tune to in this extra. */
         const val EXTRA_PLAY_CHANNEL = "opentv.play_channel"
+        const val EXTRA_NEXUS_CHANNEL_ID = "nexus.play_channel"
 
         /** A recording auto-switch notification carries the recording to watch in this extra. */
         const val EXTRA_WATCH_RECORDING = "opentv.watch_recording"

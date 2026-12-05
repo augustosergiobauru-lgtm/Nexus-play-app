@@ -1,7 +1,6 @@
 package app.opentv
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -10,12 +9,15 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -30,125 +32,139 @@ import coil.compose.AsyncImage
 private val HomeGold = Color(0xFFE5C465)
 private val EpisodeSuffix = Regex("\\s+S\\d+E\\d+.*$", RegexOption.IGNORE_CASE)
 internal fun homeTitle(item: NexusCatalog.Item): String =
-    item.title.replace(EpisodeSuffix, "").replace(Regex("\\s*\\[L]\\s*"), " ").trim().trimStart('-', '–', ' ')
+    item.title.replace(EpisodeSuffix, "").replace(Regex("\\s*\\[L]\\s*"), " ").trim()
 
+/** A single artwork-led dashboard. Playback and branding stay in their existing components. */
 @Composable
 internal fun NexusHomeDashboard(
     items: List<NexusCatalog.Item>, loading: Boolean, failed: Boolean, busy: Boolean,
     onRetry: () -> Unit, onOpen: (NexusCatalog.Item) -> Unit, onBrowse: (Int) -> Unit,
-    favorites: Set<String> = emptySet(), recentIds: List<String> = emptyList(),
-    onFavorite: (NexusCatalog.Item) -> Unit = {}, modifier: Modifier = Modifier
+    modifier: Modifier = Modifier
 ) {
-    val config = LocalConfiguration.current
-    val wide = config.screenWidthDp > config.screenHeightDp
     val movies = items.filter { it.type == "movie" }.distinctBy { homeTitle(it).lowercase() }
     val series = items.filter { it.type == "series" }.distinctBy { homeTitle(it).lowercase() }
-    val highlights = (0 until minOf(4, maxOf(movies.size, series.size))).flatMap { i ->
+    val highlights = (0 until minOf(5, maxOf(movies.size, series.size))).flatMap { i ->
         listOfNotNull(movies.getOrNull(i), series.getOrNull(i))
-    }.sortedBy { it.logoUrl.isNullOrBlank() }.take(4)
+    }
+    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
     if (highlights.isEmpty()) {
-        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-            if (loading) CircularProgressIndicator(color = HomeGold)
-            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (failed) "Não foi possível atualizar" else "Catálogo indisponível")
-                TextButton(onClick = onRetry) { Text("Tentar novamente") }
+        if (loading) {
+            Box(Modifier.fillMaxWidth().height(if (landscape) 182.dp else 300.dp)
+                .clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF29251C), Color(0xFF131313)))),
+                contentAlignment = Alignment.Center) { CircularProgressIndicator(color = HomeGold, modifier = Modifier.size(26.dp)) }
+        } else {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF191713)).padding(24.dp)) {
+                Text(if (failed) "Não foi possível atualizar os destaques" else "Seu catálogo está sendo preparado", color = Color.White, fontSize = 20.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(if (failed) "Tente carregar novamente." else "Os títulos disponíveis aparecerão aqui.", color = Color.LightGray)
+                TextButton(onClick = onRetry) { Text("Tentar novamente", color = HomeGold) }
             }
         }
         return
     }
+    BoxWithConstraints(modifier) {
+    // The parent supplies the remaining height after branding and navigation.
+    val heroHeight = if (landscape) maxHeight * .48f else 340.dp
+    val railHeight = if (landscape) maxHeight - heroHeight - 12.dp else 230.dp
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (landscape) 2.dp else 10.dp)) {
     val pager = rememberPagerState(pageCount = { highlights.size })
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 14.dp)) {
-        HorizontalPager(state = pager, key = { highlights[it].id }, modifier = Modifier.fillMaxWidth().testTag("home-highlights")) { index ->
-            val item = highlights[index]
-            Box(Modifier.fillMaxWidth().height(if (wide) (config.screenHeightDp * .40f).dp.coerceIn(112.dp, 210.dp) else 270.dp).background(Color(0xFF161412))) {
-                AsyncImage(model = item.logoUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter, modifier = Modifier.fillMaxHeight().fillMaxWidth(if (wide) .67f else .87f).align(Alignment.CenterEnd))
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, .28f to Color.Black.copy(alpha = .96f), .53f to Color.Black.copy(alpha = .56f), 1f to Color.Transparent)))
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .7f to Color.Transparent, 1f to Color.Black)))
-                Column(Modifier.fillMaxHeight().fillMaxWidth(if (wide) .49f else .80f)
-                    .padding(horizontal = if (wide) 24.dp else 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
-                    Text(if (item.type == "series") "SÉRIE   •   DESTAQUE" else "FILME   •   DESTAQUE", color = HomeGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(homeTitle(item), color = Color.White, fontSize = if (wide) 23.sp else 30.sp, lineHeight = if (wide) 25.sp else 33.sp,
-                        fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("featured-title-$index"))
-                    item.synopsis?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, color = Color.LightGray, fontSize = 12.sp, maxLines = if (wide) 1 else 3, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onOpen(item) }, enabled = !busy, shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.height(36.dp), contentPadding = PaddingValues(horizontal = 14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = HomeGold, contentColor = Color.Black)) {
-                            Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(17.dp))
-                            Text("Assistir", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                        OutlinedIconButton(onClick = { onFavorite(item) }, modifier = Modifier.size(36.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, HomeGold)) {
-                            Icon(if (item.id in favorites) Icons.Filled.Check else Icons.Filled.Add, "Minha lista", tint = HomeGold)
-                        }
-                    }
+    HorizontalPager(state = pager, key = { highlights[it].id }, modifier = Modifier.fillMaxWidth().testTag("home-highlights")) { index ->
+        val item = highlights[index]
+        Box(Modifier.fillMaxWidth().height(heroHeight)
+            .clip(RoundedCornerShape(16.dp)).background(Color(0xFF1B1A17))) {
+            // Fill the banner with atmosphere; keep the actual artwork fully visible.
+            AsyncImage(model = item.logoUrl, contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(24.dp))
+            var artworkIsWide by remember(item.logoUrl) { mutableStateOf(false) }
+            AsyncImage(model = item.logoUrl, contentDescription = null,
+                contentScale = ContentScale.Fit, alignment = Alignment.CenterEnd,
+                onSuccess = { state ->
+                    val size = state.painter.intrinsicSize
+                    artworkIsWide = size.width > size.height
+                },
+                modifier = Modifier.fillMaxHeight()
+                    .fillMaxWidth(if (artworkIsWide) .78f else if (landscape) .38f else .58f)
+                    .align(Alignment.CenterEnd))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
+                Color(0xFF0C0C0C).copy(alpha = .98f), Color(0xFF0C0C0C).copy(alpha = .88f),
+                Color(0xFF0C0C0C).copy(alpha = .24f), Color.Transparent))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF0C0C0C).copy(alpha = .8f)))))
+            Column(Modifier.fillMaxHeight().fillMaxWidth(if (landscape) .60f else .88f).padding(if (landscape) 8.dp else 20.dp),
+                verticalArrangement = Arrangement.Center) {
+                Text(if (item.type == "series") "SÉRIE EM DESTAQUE" else "FILME EM DESTAQUE",
+                    color = HomeGold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(if (landscape) 2.dp else 8.dp))
+                Text(homeTitle(item), color = Color.White, fontSize = if (landscape) 18.sp else 30.sp,
+                    lineHeight = if (landscape) 21.sp else 34.sp, fontWeight = FontWeight.Bold,
+                    maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("featured-title-$index"))
+                if (!item.synopsis.isNullOrBlank()) {
+                    Spacer(Modifier.height(if (landscape) 2.dp else 6.dp))
+                    Text(item.synopsis, color = Color(0xFFD0D0D0), fontSize = 12.sp, maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis)
                 }
-                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    highlights.indices.forEach { i -> Box(Modifier.width(if (pager.currentPage == i) 12.dp else 5.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(if (pager.currentPage == i) HomeGold else Color.DarkGray)) }
-                }
-            }
-        }
-        val recent = recentIds.mapNotNull { id -> items.firstOrNull { it.id == id } }
-        val personal = items.filter { it.id in favorites }
-        if (recent.isNotEmpty()) {
-            Column {
-                PremiumHeading("Continue assistindo")
-                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(recent, key = { it.id }) { entry ->
-                        Row(Modifier.width(if (wide) 190.dp else 255.dp).height(if (wide) 58.dp else 78.dp)
-                            .clip(RoundedCornerShape(8.dp)).background(Color(0xFF171717)).clickable(enabled = !busy) { onOpen(entry) },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            NexusCatalogArtwork(entry, Modifier.fillMaxHeight().width(if (wide) 75.dp else 100.dp), false)
-                            Text(homeTitle(entry), color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(6.dp))
-                            Icon(Icons.Filled.PlayCircleOutline, "Continuar", tint = HomeGold, modifier = Modifier.padding(end = 8.dp).size(21.dp))
-                        }
-                    }
+                Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
+                Button(onClick = { onOpen(item) }, enabled = !busy, modifier = if (landscape) Modifier.height(30.dp) else Modifier,
+                    shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = HomeGold, contentColor = Color.Black)) {
+                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (item.type == "series") "Ver série" else "Assistir", fontWeight = FontWeight.SemiBold)
                 }
             }
+            Text("${index + 1} / ${highlights.size}", color = Color.White.copy(alpha = .8f), fontSize = 10.sp,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp))
         }
-        if (personal.isNotEmpty()) PremiumRail("Minha lista", personal, wide, busy, onOpen, onFavorite, favorites)
-        PremiumRail("Filmes em destaque", movies, wide, busy, onOpen, onFavorite, favorites, { onBrowse(2) }, 2)
-        PremiumRail("Séries em destaque", series, wide, busy, onOpen, onFavorite, favorites, { onBrowse(3) }, 3)
-        if (failed) TextButton(onClick = onRetry) { Text("Recarregar catálogo") }
-        Spacer(Modifier.height(8.dp))
     }
-}
-
-@Composable
-private fun PremiumHeading(title: String, onBrowse: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (onBrowse != null) Icon(Icons.Filled.ChevronRight, "Ver todos", tint = HomeGold, modifier = Modifier.size(23.dp).clickable(onClick = onBrowse))
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically) {
+        highlights.indices.forEach { index ->
+            Box(Modifier.padding(horizontal = 3.dp).width(if (pager.currentPage == index) 18.dp else 5.dp).height(4.dp)
+                .clip(RoundedCornerShape(50)).background(if (pager.currentPage == index) HomeGold else Color(0xFF444444)))
+        }
     }
-}
-
-@Composable
-private fun PremiumRail(title: String, entries: List<NexusCatalog.Item>, wide: Boolean, busy: Boolean,
-    onOpen: (NexusCatalog.Item) -> Unit, onFavorite: (NexusCatalog.Item) -> Unit, favorites: Set<String>,
-    onBrowse: (() -> Unit)? = null, tab: Int = 0) {
-    if (entries.isEmpty()) return
-    Column {
-        PremiumHeading(title, onBrowse)
-        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().testTag("home-rail-$tab")) {
-            items(entries.take(24), key = { it.id }) { entry ->
-                Box(Modifier.width(if (wide) 77.dp else 84.dp).aspectRatio(.75f).clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !busy) { onOpen(entry) }) {
-                    NexusCatalogArtwork(entry, Modifier.fillMaxSize(), false)
-                    if (entry.logoUrl.isNullOrBlank()) Text(homeTitle(entry), color = Color.White, fontSize = 10.sp, maxLines = 2,
-                        modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = .75f)).padding(4.dp))
-                    Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = .65f)).border(1.dp, Color.White.copy(alpha = .7f), RoundedCornerShape(50))
-                        .clickable { onFavorite(entry) }, contentAlignment = Alignment.Center) {
-                        Icon(if (entry.id in favorites) Icons.Filled.Check else Icons.Filled.Add, "Minha lista: " + homeTitle(entry), tint = Color.White, modifier = Modifier.size(16.dp))
+    if (failed && !landscape) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Alguns títulos não foram atualizados", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onRetry) { Text("Recarregar", color = HomeGold, fontSize = 11.sp) }
+        }
+    }
+    val rails: @Composable RowScope.() -> Unit = {
+    listOf(Triple("FILMES EM DESTAQUE", movies, 2), Triple("SÉRIES EM DESTAQUE", series, 3)).forEach { (title, entries, tab) ->
+        if (entries.isNotEmpty()) {
+            Column(if (landscape) Modifier.weight(1f).height(railHeight) else Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(if (tab == 2) Icons.Filled.Movie else Icons.Filled.Tv, contentDescription = null,
+                        tint = HomeGold, modifier = Modifier.size(if (landscape) 20.dp else 22.dp))
+                    Text(title, color = HomeGold, fontSize = if (landscape) 13.sp else 15.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton(onClick = { onBrowse(tab) }, modifier = Modifier.height(32.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Ver todos  ›", color = HomeGold, fontSize = 12.sp) }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().testTag("home-rail-$tab")) {
+                items(entries.take(24), key = { it.id }) { entry ->
+                    Column(Modifier.width(if (landscape) 128.dp else 118.dp).clickable(enabled = !busy) { onOpen(entry) }) {
+                        AsyncImage(model = entry.logoUrl, contentDescription = homeTitle(entry), contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().height(if (landscape) (railHeight - 54.dp).coerceAtLeast(1.dp) else 166.dp)
+                                .clip(RoundedCornerShape(9.dp)).background(Color(0xFF202020)))
+                        Text(homeTitle(entry), color = Color(0xFFDEDEDE), fontSize = 11.sp, lineHeight = 15.sp,
+                            maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (landscape) 2.dp else 6.dp))
                     }
                 }
             }
         }
+    }
+    }
+    }
+    if (landscape) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), content = rails)
+    } else {
+        Row(Modifier.fillMaxWidth()) {
+            val rowScope = this
+            Column { rails(rowScope) }
+        }
+    }
+    }
     }
 }
