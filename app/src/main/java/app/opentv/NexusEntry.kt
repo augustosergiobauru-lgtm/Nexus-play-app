@@ -27,8 +27,9 @@ fun NexusEntry() {
         store.clear()
         session = null
     }
-    // Keep phones upright for sign-in and switch immediately after authentication.
-    // TVs always remain in landscape, including on the login screen.
+    // Keep phones upright for sign-in. After login, phones rotate freely so the
+    // Home works in portrait and landscape; the other tabs lock themselves to
+    // landscape inside NexusHomeScreen. TVs always remain in landscape.
     val activity = remember(context) {
         var owner = context
         while (owner is android.content.ContextWrapper && owner !is android.app.Activity) {
@@ -36,8 +37,10 @@ fun NexusEntry() {
         }
         owner as? android.app.Activity
     }
-    val orientation = if (session != null || isRunningOnTelevision(context)) {
+    val orientation = if (isRunningOnTelevision(context)) {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    } else if (session != null) {
+        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
     } else {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }

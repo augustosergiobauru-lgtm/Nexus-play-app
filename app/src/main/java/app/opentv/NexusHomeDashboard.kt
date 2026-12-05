@@ -2,14 +2,18 @@ package app.opentv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.*
@@ -39,6 +43,10 @@ internal fun homeTitle(item: NexusCatalog.Item): String =
 internal fun NexusHomeDashboard(
     items: List<NexusCatalog.Item>, loading: Boolean, failed: Boolean, busy: Boolean,
     onRetry: () -> Unit, onOpen: (NexusCatalog.Item) -> Unit, onBrowse: (Int) -> Unit,
+    continueItems: List<NexusCatalog.Item> = emptyList(),
+    favoriteItems: List<NexusCatalog.Item> = emptyList(),
+    favorites: Set<String> = emptySet(),
+    onToggleFavorite: (NexusCatalog.Item) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val movies = items.filter { it.type == "movie" }.distinctBy { homeTitle(it).lowercase() }
@@ -64,9 +72,15 @@ internal fun NexusHomeDashboard(
     }
     BoxWithConstraints(modifier) {
     // The parent supplies the remaining height after branding and navigation.
-    val heroHeight = if (landscape) maxHeight * .48f else 340.dp
-    val railHeight = if (landscape) maxHeight - heroHeight - 12.dp else 230.dp
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (landscape) 2.dp else 10.dp)) {
+    // The extra rows (Continue assistindo / Minha lista) sit between the hero
+    // and the rails in landscape, so the rails shrink to keep everything
+    // visible without scrolling; the column also scrolls as a safety net.
+    val hasExtraRows = continueItems.isNotEmpty() || favoriteItems.isNotEmpty()
+    val heroHeight = if (landscape) maxHeight * (if (hasExtraRows) .36f else .48f) else 340.dp
+    val extraRowsHeight = if (landscape && hasExtraRows) 176.dp else 0.dp
+    val railHeight = if (landscape) (maxHeight - heroHeight - extraRowsHeight - 28.dp).coerceAtLeast(110.dp) else 230.dp
+    Column(Modifier.fillMaxWidth().then(if (landscape) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (landscape) 2.dp else 10.dp)) {
     val pager = rememberPagerState(pageCount = { highlights.size })
     HorizontalPager(state = pager, key = { highlights[it].id }, modifier = Modifier.fillMaxWidth().testTag("home-highlights")) { index ->
         val item = highlights[index]
@@ -95,20 +109,28 @@ internal fun NexusHomeDashboard(
                 Text(if (item.type == "series") "SÉRIE EM DESTAQUE" else "FILME EM DESTAQUE",
                     color = HomeGold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(if (landscape) 2.dp else 8.dp))
-                Text(homeTitle(item), color = Color.White, fontSize = if (landscape) 18.sp else 30.sp,
-                    lineHeight = if (landscape) 21.sp else 34.sp, fontWeight = FontWeight.Bold,
+                Text(homeTitle(item), color = Color.White, fontSize = if (landscape) 24.sp else 30.sp,
+                    lineHeight = if (landscape) 28.sp else 34.sp, fontWeight = FontWeight.Bold,
                     maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("featured-title-$index"))
                 if (!item.synopsis.isNullOrBlank()) {
                     Spacer(Modifier.height(if (landscape) 2.dp else 6.dp))
-                    Text(item.synopsis, color = Color(0xFFD0D0D0), fontSize = 12.sp, maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    Text(item.synopsis, color = Color(0xFFD0D0D0), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(if (landscape) 2.dp else 12.dp))
-                Button(onClick = { onOpen(item) }, enabled = !busy, modifier = if (landscape) Modifier.height(30.dp) else Modifier,
-                    shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = HomeGold, contentColor = Color.Black)) {
-                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (item.type == "series") "Ver série" else "Assistir", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onOpen(item) }, enabled = !busy, modifier = if (landscape) Modifier.height(30.dp) else Modifier,
+                        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = HomeGold, contentColor = Color.Black)) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (item.type == "series") "Ver série" else "Assistir", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(onClick = { onToggleFavorite(item) }, enabled = !busy,
+                        modifier = if (landscape) Modifier.height(30.dp) else Modifier,
+                        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = HomeGold)) {
+                        Text(if (item.id in favorites) "✓ Na lista" else "+ Minha Lista", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             Text("${index + 1} / ${highlights.size}", color = Color.White.copy(alpha = .8f), fontSize = 10.sp,
@@ -126,6 +148,23 @@ internal fun NexusHomeDashboard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Alguns títulos não foram atualizados", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onRetry) { Text("Recarregar", color = HomeGold, fontSize = 11.sp) }
+        }
+    }
+    // "Continue assistindo" (from watch history) and "Minha lista" (favorites),
+    // side by side in landscape and stacked in portrait, like the approved sketch.
+    if (hasExtraRows) {
+        if (landscape) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (continueItems.isNotEmpty()) {
+                    Column(Modifier.weight(1f)) { ContinueWatchingRail(continueItems, onOpen) }
+                }
+                if (favoriteItems.isNotEmpty()) {
+                    Column(Modifier.weight(1f)) { MyListRail(favoriteItems, favorites, onOpen, onToggleFavorite) }
+                }
+            }
+        } else {
+            if (continueItems.isNotEmpty()) ContinueWatchingRail(continueItems, onOpen)
+            if (favoriteItems.isNotEmpty()) MyListRail(favoriteItems, favorites, onOpen, onToggleFavorite)
         }
     }
     val rails: @Composable RowScope.() -> Unit = {
@@ -166,5 +205,74 @@ internal fun NexusHomeDashboard(
         }
     }
     }
+    }
+}
+
+/** "Continue assistindo": titles from the local watch history. Tapping one
+ * resumes it through the existing playback flow. The history stores only a
+ * position in ms (no duration), so no progress percentage is shown. */
+@Composable
+private fun ContinueWatchingRail(entries: List<NexusCatalog.Item>, onOpen: (NexusCatalog.Item) -> Unit) {
+    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = HomeGold, modifier = Modifier.size(20.dp))
+            Text("CONTINUE ASSISTINDO", color = HomeGold, fontSize = if (landscape) 13.sp else 15.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            items(entries, key = { it.id }) { entry ->
+                Column(Modifier.width(if (landscape) 150.dp else 140.dp).clickable { onOpen(entry) }) {
+                    AsyncImage(model = entry.logoUrl, contentDescription = homeTitle(entry), contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(if (landscape) 104.dp else 150.dp)
+                            .clip(RoundedCornerShape(9.dp)).background(Color(0xFF202020)))
+                    Text(homeTitle(entry), color = Color(0xFFDEDEDE), fontSize = 11.sp, lineHeight = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = HomeGold, modifier = Modifier.size(12.dp))
+                        Text("Continuar", color = HomeGold, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Minha lista": the saved favorites. Tapping a poster opens it; the badge
+ * on the poster removes it from the list. */
+@Composable
+private fun MyListRail(
+    entries: List<NexusCatalog.Item>, favorites: Set<String>,
+    onOpen: (NexusCatalog.Item) -> Unit, onToggleFavorite: (NexusCatalog.Item) -> Unit
+) {
+    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.Star, contentDescription = null, tint = HomeGold, modifier = Modifier.size(20.dp))
+            Text("MINHA LISTA", color = HomeGold, fontSize = if (landscape) 13.sp else 15.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            items(entries, key = { it.id }) { entry ->
+                Box(Modifier.width(if (landscape) 104.dp else 118.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        AsyncImage(model = entry.logoUrl, contentDescription = homeTitle(entry), contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(if (landscape) 118.dp else 166.dp)
+                                .clip(RoundedCornerShape(9.dp)).background(Color(0xFF202020))
+                                .clickable { onOpen(entry) })
+                        Text(homeTitle(entry), color = Color(0xFFDEDEDE), fontSize = 11.sp, lineHeight = 15.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp)
+                        .clip(CircleShape).background(Color.Black.copy(alpha = .65f))
+                        .clickable { onToggleFavorite(entry) },
+                        contentAlignment = Alignment.Center) {
+                        Text(if (entry.id in favorites) "✓" else "+", color = HomeGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
