@@ -137,21 +137,25 @@ fun NexusHomeScreen(
     // A Home gira livre no celular (vertical + horizontal); Ao Vivo, Filmes, Séries,
     // Agenda e Configurações travam em paisagem; TV sempre em paisagem. O NexusEntry
     // já libera a rotação após o login; aqui só se trava nas abas horizontais.
+    // Na Home, um pedido explícito de paisagem (por exemplo, feito por um teste)
+    // é deixado em paz; só se libera a trava de paisagem deixada por outra aba.
+    // (Forçar FULL_SENSOR aqui derrubaria o LANDSCAPE do teste visual e ele
+    // travaria no waitUntil — foi o que quebrou a validação V1.)
     val activity = remember(context) {
         var owner = context
         while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
         owner as? android.app.Activity
     }
-    val isTv = isRunningOnTelevision(context)
-    val wantedOrientation = when {
-        isTv -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        selected == 0 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-        else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-    }
     SideEffect {
-        if (activity != null && activity.requestedOrientation != wantedOrientation) {
-            activity.requestedOrientation = wantedOrientation
+        val act = activity ?: return@SideEffect
+        val target = when {
+            isRunningOnTelevision(context) -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            selected != 0 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            act.requestedOrientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ->
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            else -> return@SideEffect
         }
+        if (act.requestedOrientation != target) act.requestedOrientation = target
     }
 
     val playbackAccess = remember { NexusSupabase.playbackAccess() }
