@@ -184,7 +184,7 @@ fun NexusPosterCard(
                 .then(if (selected) Modifier.border(2.dp, NexusTheme.Gold, RoundedCornerShape(12.dp)) else Modifier.border(1.dp, NexusTheme.Line, RoundedCornerShape(12.dp))),
         ) {
             AsyncImage(model = item.logoUrl, contentDescription = homeTitle(item),
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)), startY = 300f)))
             Text(
@@ -229,13 +229,15 @@ fun NexusContinueCard(
     ) {
         Row(Modifier.fillMaxWidth().padding(end = 52.dp)) {
             Box(Modifier.width(110.dp).height(thumbHeight).background(NexusTheme.CardBg)) {
+                // Fit sobre fundo escuro: o logo/capa aparece inteiro, sem o
+                // fundo branco da imagem tomando o cartão inteiro.
                 AsyncImage(model = item.logoUrl, contentDescription = homeTitle(item),
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(homeTitle(item), color = NexusTheme.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = NexusTheme.Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Assistido ${formatElapsed(positionMs)} • Retomar", color = NexusTheme.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = NexusTheme.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Assistido ${formatElapsed(positionMs)} • Retomar", color = NexusTheme.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Box(

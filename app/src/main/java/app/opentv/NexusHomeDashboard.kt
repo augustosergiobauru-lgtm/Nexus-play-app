@@ -231,7 +231,7 @@ private fun NexusHomeDashboardLandscape(
                     NexusSectionHeader("Continue assistindo")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(continueItems.take(8), key = { it.first.id }) { (entry, positionMs) ->
-                            Box(Modifier.width(250.dp)) {
+                            Box(Modifier.width(300.dp)) {
                                 NexusContinueCard(entry, positionMs, "Retomar de onde parou", onContinueOpen ?: onOpen, thumbHeight = 76.dp)
                             }
                         }
@@ -338,8 +338,10 @@ private fun HomeHero(
             val item = highlights[index]
             val inList = item.id in favorites
             Box(Modifier.fillMaxSize()) {
+                // Fit: a arte aparece inteira, sem o corte ampliado (close do
+                // rosto) que o Crop fazia com posters verticais no card largo.
                 AsyncImage(model = item.logoUrl, contentDescription = null,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
                     Color(0xFF040405).copy(alpha = .92f), Color(0xFF040405).copy(alpha = .62f),
                     Color(0xFF040405).copy(alpha = .08f), Color.Transparent))))

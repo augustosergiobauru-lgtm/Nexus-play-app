@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +82,7 @@ fun NexusMoviesScreen(
                         LazyVerticalGrid(columns = if (landscape) GridCells.Fixed(3) else GridCells.Adaptive(100.dp), state = grid, contentPadding = PaddingValues(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f)) {
                             items(items, key = { it.id }) { movie ->
                                 Column(Modifier.clickable { if (contentLabel == "SÉRIES" || selectedId == movie.id) onPlay(movie) else selectedId = movie.id }) {
-                                    MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(0.61f), selected?.id == movie.id)
+                                    MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(2f / 3f), selected?.id == movie.id)
                                     Text(homeTitle(movie), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
                                     if (!landscape && selectedId == movie.id) {
                                         TextButton(onClick = { onPlay(movie) }, enabled = !busy) { Text(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir") }
@@ -94,15 +95,21 @@ fun NexusMoviesScreen(
                     }
                     if (landscape) Column(Modifier.width(232.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         selected?.let { movie ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).border(1.dp, NexusTheme.Line, RoundedCornerShape(14.dp))) {
-                                // Pôster com altura fixa: proporcional à grade, sem virar faixa enorme.
-                                MoviePoster(movie, Modifier.fillMaxWidth().height(210.dp))
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(homeTitle(movie), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 21.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                    NexusGoldButton(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir", onClick = { onPlay(movie) }, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                                    NexusGhostButton(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar", onClick = { onFavorite(movie) }, modifier = Modifier.fillMaxWidth())
-                                    movie.synopsis?.let { Text(it, color = NexusTheme.Muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 8, overflow = TextOverflow.Ellipsis) }
+                            // Painel compacto para caber inteiro na altura de paisagem
+                            // (~260dp): capa pequena ao lado do título, botões de 40dp
+                            // e sinopse em 2 linhas. O Assistir/play fica visível sem
+                            // precisar rolar (a rolagem fica só como segurança para
+                            // telas muito baixas). Antes o pôster tinha 210dp + título
+                            // em 3 linhas + 2 botões de 46dp + sinopse em 8 linhas e o
+                            // botão Assistir ficava cortado embaixo.
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).border(1.dp, NexusTheme.Line, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MoviePoster(movie, Modifier.width(72.dp).aspectRatio(2f / 3f))
+                                    Text(homeTitle(movie), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 }
+                                DetailGoldButton(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir", onClick = { onPlay(movie) }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                                DetailGhostButton(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar", onClick = { onFavorite(movie) }, modifier = Modifier.fillMaxWidth())
+                                movie.synopsis?.let { Text(it, color = NexusTheme.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             }
                         } ?: Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NexusTheme.Surface).padding(20.dp)) {
                             Text("Selecione um título", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -132,6 +139,29 @@ private fun MovieCategory(label: String, active: Boolean, onClick: () -> Unit) {
 private fun MoviePoster(movie: NexusCatalog.Item, modifier: Modifier, selected: Boolean = false) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF242018)).then(if (selected) Modifier.border(2.dp, MovieGold, RoundedCornerShape(12.dp)) else Modifier.border(1.dp, NexusTheme.Line, RoundedCornerShape(12.dp))), contentAlignment = Alignment.Center) {
         Icon(Icons.Default.Movie, null, tint = MovieGold.copy(alpha = 0.4f), modifier = Modifier.size(34.dp))
-        AsyncImage(model = movie.logoUrl, contentDescription = movie.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        AsyncImage(model = movie.logoUrl, contentDescription = movie.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
     }
+}
+
+/** Botões compactos do painel de detalhe de Filmes/Séries: 40dp e fonte 13sp,
+ *  para o rótulo longo ("Temporadas e episódios") caber sem cortar. */
+@Composable
+private fun DetailGoldButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    Box(
+        modifier.height(40.dp).clip(RoundedCornerShape(999.dp))
+            .background(if (enabled) Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold)) else Brush.linearGradient(listOf(Color(0xFF3A3A3A), Color(0xFF3A3A3A))))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) Color(0xFF1A1305) else Color.Gray, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DetailGhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick, modifier = modifier.height(40.dp),
+        shape = RoundedCornerShape(999.dp), contentPadding = PaddingValues(horizontal = 12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
