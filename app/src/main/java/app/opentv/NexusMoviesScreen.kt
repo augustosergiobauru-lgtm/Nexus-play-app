@@ -78,9 +78,9 @@ fun NexusMoviesScreen(
                         if (items.isEmpty() && !loading && error == null) Text("Nenhum conteúdo encontrado.", color = Color.LightGray, modifier = Modifier.padding(16.dp))
                         LazyVerticalGrid(columns = if (landscape) GridCells.Adaptive(76.dp) else GridCells.Adaptive(100.dp), state = grid, contentPadding = PaddingValues(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             items(items, key = { it.id }) { movie ->
-                                Column(Modifier.clickable { if (contentLabel == "SÉRIES" || selectedId == movie.id) onPlay(movie) else selectedId = movie.id }) {
+                                Column(Modifier.clickable { if (selectedId == movie.id) onPlay(movie) else selectedId = movie.id }) {
                                     MoviePoster(movie, Modifier.fillMaxWidth().aspectRatio(2f / 3f), selected?.id == movie.id)
-                                    Text(movie.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                                    Text(movie.title.trimStart(' ', '-', '+', '•'), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                                     if (!landscape && selectedId == movie.id) {
                                         TextButton(onClick = { onPlay(movie) }, enabled = !busy) { Text(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir") }
                                         TextButton(onClick = { onFavorite(movie) }) { Text(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar") }
@@ -96,7 +96,7 @@ fun NexusMoviesScreen(
                                 AsyncImage(model = movie.logoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF090909)))))
                             }
-                            Text(movie.title, color = MovieGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                            Text(movie.title.trimStart(' ', '-', '+', '•'), color = MovieGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
                             Button(onClick = { onPlay(movie) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PlayArrow, null); Text(if (contentLabel == "SÉRIES") "Temporadas e episódios" else "Assistir") }
                             OutlinedButton(onClick = { onFavorite(movie) }, modifier = Modifier.fillMaxWidth()) { Text(if (movie.id in favorites) "★ Favorito" else "☆ Favoritar") }
                             Text(movie.synopsis ?: "Sinopse não disponível.", color = Color.LightGray, fontSize = 12.sp)
