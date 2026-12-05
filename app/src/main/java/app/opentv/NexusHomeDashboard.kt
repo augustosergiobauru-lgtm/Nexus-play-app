@@ -37,8 +37,13 @@ import kotlinx.coroutines.launch
 
 private val HomeGold = NexusTheme.Gold
 private val EpisodeSuffix = Regex("\\s+S\\d+E\\d+.*$", RegexOption.IGNORE_CASE)
-internal fun homeTitle(item: NexusCatalog.Item): String =
-    item.title.replace(EpisodeSuffix, "").replace(Regex("\\s*\\[L]\\s*"), " ").trim()
+/** Título limpo só para exibição (não altera os dados): tira sufixo de episódio,
+ *  marcador [L] e prefixos "- " / "+ " que vêm no catálogo. */
+internal fun cleanTitle(raw: String): String =
+    raw.replace(EpisodeSuffix, "").replace(Regex("\\s*\\[L]\\s*"), " ").trim()
+        .replace(Regex("^[-+\u2022\u00b7\u2013\u2014]+\\s*"), "").trim()
+
+internal fun homeTitle(item: NexusCatalog.Item): String = cleanTitle(item.title)
 
 /**
  * Home premium (esboço aprovado, layout/premium-v3).
@@ -194,13 +199,18 @@ private fun NexusHomeDashboardLandscape(
         // usa 480dp para os cálculos não estourarem.
         val h = if (maxHeight == Dp.Infinity) 480.dp else maxHeight
         val hasExtras = continueItems.isNotEmpty() || myListItems.isNotEmpty()
-        val heroHeight = (h * if (hasExtras) 0.36f else 0.44f).coerceAtLeast(120.dp)
+        // Hero compacto mas sempre visível no topo (nunca some ao rolar: ele é o
+        // primeiro item da coluna e a rolagem começa nele). Altura mínima real.
+        val heroHeight = (h * if (hasExtras) 0.30f else 0.38f).coerceIn(120.dp, 190.dp)
         // Alturas reservadas às seções extras (cabeçalho + conteúdo). Quando vazias
         // elas viram uma linha fina — continuam visíveis, sem empurrar a fileira
         // de Filmes para fora da tela.
-        val continueH: Dp = if (continueItems.isEmpty()) 36.dp else 116.dp
-        val listH: Dp = if (myListItems.isEmpty()) 36.dp else 136.dp
-        val railHeight = (h - heroHeight - continueH - listH - 18.dp).coerceAtLeast(96.dp)
+        val continueH: Dp = if (continueItems.isEmpty()) 34.dp else 112.dp
+        val listH: Dp = if (myListItems.isEmpty()) 34.dp else 168.dp
+        // Altura mínima real da fileira: pôster normal (132dp) + título em 2 linhas.
+        // Se não couber na altura disponível, a coluna rola — nunca espreme o
+        // pôster até virar pílula minúscula.
+        val railHeight = (h - heroHeight - continueH - listH - 24.dp).coerceAtLeast(190.dp)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -236,7 +246,7 @@ private fun NexusHomeDashboardLandscape(
                     NexusSectionHeader("Minha lista")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(myListItems, key = { it.id }) { entry ->
-                            NexusPosterCard(entry, onOpen, modifier = Modifier.width(68.dp), isFavorite = true, onToggleFavorite = onToggleFavorite, showTitle = false)
+                            NexusPosterCard(entry, onOpen, modifier = Modifier.width(88.dp), isFavorite = true, onToggleFavorite = onToggleFavorite, showTitle = true)
                         }
                     }
                 }
@@ -272,12 +282,14 @@ private fun CompactRail(
                 modifier = Modifier.testTag(tag).weight(1f),
             ) {
                 items(items.take(12), key = { it.id }) { entry ->
+                    // Cartão normal e proporcional (88dp de largura, pôster 2:3 +
+                    // título em 2 linhas abaixo) — nunca pílula minúscula sem título.
                     NexusPosterCard(
                         entry, onOpen,
-                        modifier = Modifier.fillMaxHeight().aspectRatio(2f / 3f),
+                        modifier = Modifier.width(80.dp),
                         isFavorite = entry.id in favorites,
                         onToggleFavorite = onToggleFavorite,
-                        showTitle = false,
+                        showTitle = true,
                     )
                 }
             }
@@ -341,8 +353,8 @@ private fun HomeHero(
                         color = HomeGold, fontSize = if (compact) 10.sp else 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
                     Text(homeTitle(item), color = Color.White,
-                        fontSize = if (compact) 26.sp else 42.sp, lineHeight = if (compact) 28.sp else 44.sp,
-                        fontWeight = FontWeight.ExtraBold, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
+                        fontSize = if (compact) 24.sp else 42.sp, lineHeight = if (compact) 27.sp else 44.sp,
+                        fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("featured-title-$index"))
                     if (!compact) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 14.dp)) {

@@ -3,6 +3,7 @@ package app.opentv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,7 +50,7 @@ object NexusTheme {
     val LineStrong = Color.White.copy(alpha = 0.16f)
     val SelectedBg = Color(0xFF332A16)
     val CardBg = Color(0xFF202020)
-    val LogoBg = Color(0xFFECEAE6)
+    val LogoBg = Color(0xFF1E1E22) // fundo escuro atrás dos logos (nunca branco)
 }
 
 private val PillShape = RoundedCornerShape(999.dp)
@@ -193,19 +194,19 @@ fun NexusPosterCard(
             )
             if (onToggleFavorite != null) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(7.dp).size(30.dp)
+                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if (isFavorite) Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold)) else Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.55f))))
+                        .background(if (isFavorite) Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold)) else Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.45f))))
                         .clickable { onToggleFavorite(item) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(if (isFavorite) "✓" else "+", color = if (isFavorite) Color(0xFF1A1305) else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isFavorite) "✓" else "+", color = if (isFavorite) Color(0xFF1A1305) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         if (showTitle) {
-            Text(homeTitle(item), color = NexusTheme.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
+            Text(homeTitle(item), color = NexusTheme.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
         }
     }
 }
@@ -231,9 +232,9 @@ fun NexusContinueCard(
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f).padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(homeTitle(item), color = NexusTheme.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = NexusTheme.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Assistido ${formatElapsed(positionMs)} • Retomar", color = NexusTheme.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(homeTitle(item), color = NexusTheme.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = NexusTheme.Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Assistido ${formatElapsed(positionMs)} • Retomar", color = NexusTheme.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Box(
@@ -256,18 +257,20 @@ fun NexusTopNav(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        tabs.forEachIndexed { index, name ->
+    // LazyRow: se não couber na largura, rola — nenhuma pílula fica cortada ao meio.
+    LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        items(tabs.size) { index ->
+            val name = tabs[index]
             val active = selected == index
             Box(
                 Modifier.clip(PillShape)
                     .then(if (active) Modifier.background(Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold))) else Modifier)
                     .clickable { onSelect(index) }
-                    .padding(horizontal = 17.dp, vertical = 9.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(name, color = if (active) Color(0xFF171106) else Color(0xFFD9D6CF),
-                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }

@@ -125,11 +125,11 @@ internal fun NexusLiveScreen(
                     "favorites" -> "Favoritos"
                     "recent" -> "Assistidos recentemente"
                     else -> categories.firstOrNull { it.id == categoryId }?.name ?: "Todos os canais"
-                }, Modifier.weight(1f), color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, "Voltar", tint = LiveGold) }
             }
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LazyColumn(Modifier.weight(0.22f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(LivePanel).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(Modifier.weight(0.20f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(LivePanel).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     NexusSearchField(query, onQuery)
@@ -159,7 +159,7 @@ internal fun NexusLiveScreen(
                             LiveCategory(category.name, filter == "all" && categoryId == category.id) { filter = "all"; onCategory(category.id) }
                         }
                 }
-                Column(Modifier.weight(0.48f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         IconToggleButton(checked = grid, onCheckedChange = { grid = true }, modifier = Modifier.size(38.dp).background(if (grid) Color(0xFF3B3019) else LivePanel, RoundedCornerShape(8.dp))) {
                             Icon(Icons.Default.GridView, "Exibir em grade", tint = if (grid) LiveGold else Color.LightGray, modifier = Modifier.size(20.dp))
@@ -196,7 +196,7 @@ internal fun NexusLiveScreen(
                     if (filter == "recent" && recentError != null) Text(recentError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     if (visible.isEmpty() && !resultsLoading && recentError == null) Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp)
                 }
-                Column(Modifier.weight(0.30f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(LivePanel)
+                Column(Modifier.weight(0.38f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(LivePanel)
                     .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0xFFE5484D).copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
@@ -213,8 +213,11 @@ internal fun NexusLiveScreen(
                         }
                         if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = LiveGold)
                     }
-                    Text(title ?: "Nenhum canal selecionado", color = if (title == null) Color.LightGray else LiveGold,
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (title == null) "Nenhum canal selecionado" else cleanTitle(title), color = if (title == null) Color.LightGray else LiveGold,
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (title == null) {
+                        Text("Toque em um canal na grade para assistir e ver a programação aqui.", color = Color.Gray, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF202020)).padding(9.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("NO AR", color = LiveGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -269,8 +272,8 @@ private fun LiveCategory(label: String, selected: Boolean, onClick: () -> Unit) 
             .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 10.dp),
     ) {
         Text(label, color = if (selected) Color(0xFF171106) else Color.LightGray,
-            fontSize = 13.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            fontSize = 12.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -287,11 +290,11 @@ private fun NexusResumeBarFromFraction(progress: Float, modifier: Modifier = Mod
 @Composable
 private fun NexusPillToggle(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(40.dp).clip(RoundedCornerShape(999.dp))
-            .then(if (active) Modifier.background(Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold))) else Modifier.background(NexusTheme.Surface2).border(1.dp, NexusTheme.LineStrong, RoundedCornerShape(999.dp)))
+        modifier.height(44.dp).clip(RoundedCornerShape(999.dp))
+            .then(if (active) Modifier.background(Brush.horizontalGradient(listOf(NexusTheme.GoldLight, NexusTheme.Gold))) else Modifier.background(NexusTheme.Surface2).border(1.5.dp, NexusTheme.Gold.copy(alpha = 0.55f), RoundedCornerShape(999.dp)))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (active) Color(0xFF171106) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(label, color = if (active) Color(0xFF171106) else NexusTheme.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
 }
 
 private fun channelQuality(title: String): String? = when {
@@ -310,10 +313,10 @@ private fun LiveChannel(item: NexusCatalog.Item, selected: Boolean, favorite: Bo
         .border(1.dp, if (selected) LiveGold else NexusTheme.Line, shape).clickable(onClick = onPlay)
     if (list) Row(modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
         LiveLogo(item, Modifier.size(44.dp))
-        Text(item.title, Modifier.weight(1f).padding(8.dp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(homeTitle(item), Modifier.weight(1f).padding(8.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
         LiveFavorite(favorite, onFavorite)
     } else Column(modifier) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.55f).background(NexusTheme.LogoBg)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.55f).background(NexusTheme.Surface2)) {
             LiveLogo(item, Modifier.fillMaxSize().padding(10.dp))
             channelQuality(item.title)?.let { quality ->
                 Box(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(99.dp))
@@ -323,7 +326,7 @@ private fun LiveChannel(item: NexusCatalog.Item, selected: Boolean, favorite: Bo
             }
             Box(Modifier.align(Alignment.TopEnd)) { LiveFavorite(favorite, onFavorite) }
         }
-        Text(item.title, Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(homeTitle(item), Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

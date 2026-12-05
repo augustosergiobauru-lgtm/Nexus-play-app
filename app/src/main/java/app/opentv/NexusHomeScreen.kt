@@ -560,26 +560,26 @@ fun NexusHomeScreen(
                                 Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                NexusBrandMark(Modifier.size(36.dp))
-                                Text("NEXUS PLAY", color = gold, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp, modifier = Modifier.padding(start = 10.dp, end = 22.dp))
+                                NexusBrandMark(Modifier.size(32.dp))
+                                Text("NEXUS PLAY", color = gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, end = 12.dp))
                                 NexusTopNav(tabs, selected, onSelect = { goTab(it) }, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { goTab(2) }, modifier = Modifier.size(42.dp)) {
-                                    Icon(Icons.Filled.Search, "Buscar", tint = Color(0xFFE8E5DE), modifier = Modifier.size(21.dp))
+                                IconButton(onClick = { goTab(2) }, modifier = Modifier.size(38.dp)) {
+                                    Icon(Icons.Filled.Search, "Buscar", tint = Color(0xFFE8E5DE), modifier = Modifier.size(20.dp))
                                 }
-                                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                                    IconButton(onClick = { goTab(4) }, modifier = Modifier.size(42.dp)) {
+                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                    IconButton(onClick = { goTab(4) }, modifier = Modifier.size(38.dp)) {
                                         Icon(Icons.Filled.Notifications, "Avisos da agenda", tint = Color(0xFFE8E5DE), modifier = Modifier.size(21.dp))
                                     }
                                     Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(8.dp)
                                         .clip(RoundedCornerShape(50)).background(Color(0xFFE5484D)))
                                 }
                                 Box(
-                                    Modifier.padding(start = 4.dp).size(38.dp).clip(RoundedCornerShape(50))
+                                    Modifier.padding(start = 4.dp).size(34.dp).clip(RoundedCornerShape(50))
                                         .border(2.dp, NexusTheme.Gold.copy(alpha = 0.65f), RoundedCornerShape(50))
                                         .background(Color(0xFF2B2417)).clickable { goTab(5) },
                                     contentAlignment = Alignment.Center,
-                                ) { Text("A", color = NexusTheme.Gold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
+                                ) { Text("A", color = NexusTheme.Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
                             }
                         }
                     },
@@ -606,7 +606,7 @@ fun NexusHomeScreen(
                         if (detail != null) {
                             TextButton(onClick = { seriesDetail = null }) { Text("‹ Voltar", color = gold) }
                             Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Color(0xFF332A16), Color(0xFF101010))), RoundedCornerShape(14.dp)).padding(18.dp), contentAlignment = Alignment.BottomStart) {
-                                Text(detail.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Text(homeTitle(detail), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Text("Série", color = gold)
                             OutlinedButton(onClick = { toggleFavorite(detail) }) { Text(if (detail.id in favorites) "★ Na minha lista" else "☆ Minha lista") }
@@ -680,7 +680,7 @@ fun NexusHomeScreen(
                     }
                 }
                 if (!liveExpanded) {
-                    Text(currentPlayback?.title.orEmpty(), color = gold, modifier = Modifier.padding(8.dp))
+                    Text(currentPlayback?.let { homeTitle(it) }.orEmpty(), color = gold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
                     Text("Toque novamente no canal para tela cheia", color = Color.LightGray, fontSize = 12.sp)
                 }
             }
