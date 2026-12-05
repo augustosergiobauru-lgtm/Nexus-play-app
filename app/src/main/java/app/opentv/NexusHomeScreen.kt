@@ -33,7 +33,7 @@ fun NexusHomeScreen(
     onExit: () -> Unit,
     catalog: NexusCatalog = remember { NexusSupabase.catalog() }
 ) {
-    val gold = Color(0xFFE5C465)
+    val gold = Color(0xFFD4B76A)
     val tabs = listOf("Início", "Ao Vivo", "Filmes", "Séries", "Agenda", "Mais")
     var selected by remember { mutableStateOf(0) }
     val handler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -500,7 +500,7 @@ fun NexusHomeScreen(
         Scaffold(
             containerColor = Color(0xFF080808),
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF101010), modifier = Modifier.height(64.dp)) {
+                NavigationBar(containerColor = Color(0xFF101010), modifier = Modifier.height(60.dp)) {
                     tabs.forEachIndexed { index, name ->
                         NavigationBarItem(
                             selected = selected == index,
@@ -538,7 +538,7 @@ fun NexusHomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NexusBrandMark(Modifier.size(36.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("NEXUS PLAY", color = gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("NEXUS PLAY", color = gold, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = { selected = 5 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Menu, "Menu", tint = gold) }
                 }
                 if (playbackBusy) {
@@ -683,7 +683,7 @@ private fun NexusLiveImmersive(fullscreen: Boolean) {
 internal fun NexusCatalogArtwork(item: NexusCatalog.Item, modifier: Modifier, contain: Boolean) {
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF202020)), contentAlignment = Alignment.Center) {
         Icon(if (contain) Icons.Filled.LiveTv else Icons.Filled.Movie, contentDescription = null,
-            tint = Color(0xFFE5C465), modifier = Modifier.size(28.dp))
+            tint = Color(0xFFD4B76A), modifier = Modifier.size(28.dp))
         if (!item.logoUrl.isNullOrBlank()) {
             coil.compose.AsyncImage(model = item.logoUrl, contentDescription = item.title,
                 contentScale = if (contain) ContentScale.Fit else ContentScale.Crop,
