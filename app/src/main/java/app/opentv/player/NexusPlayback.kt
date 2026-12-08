@@ -130,7 +130,9 @@ internal class NexusPlayback(
                     val status = generateSequence<Throwable>(failure) { it.cause }
                         .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
                         .firstOrNull()?.responseCode
-                    fail(if (status != null) "O servidor recusou a reprodução (HTTP $status)." else "Não foi possível reproduzir esta transmissão.")
+                    if (status == 401 || status == 403 || status == 429) {
+                        finishFailure("O servidor recusou a reprodução (HTTP $status). Verifique a autorização ou o limite de conexões do fornecedor.")
+                    } else fail(if (status != null) "O servidor recusou a reprodução (HTTP $status)." else "Não foi possível reproduzir esta transmissão.")
                 }
             })
             p.volume = volume
@@ -147,11 +149,7 @@ internal class NexusPlayback(
         if (released) return
         sample()
         if (!policy.next()) {
-            error = listOfNotNull(primaryFailure, message).distinct().joinToString("\n")
-            buffering = false
-            playing = false
-            desiredPlay = false
-            vlc?.pause()
+            finishFailure(listOfNotNull(primaryFailure, message).distinct().joinToString("\n"))
             return
         }
         primaryFailure = message
@@ -170,7 +168,15 @@ internal class NexusPlayback(
         // Do not open media until AndroidView has attached its video surface.
     }
 
-    fun surface(): View = if (engine == EngineFallback.Engine.EXO) {
+    private fun finishFailure(message: String) {
+        error = message
+        buffering = false
+        playing = false
+        desiredPlay = false
+        disposeEngines()
+    }
+
+    fun surface(): View = if (!foreground || error != null) View(context) else if (engine == EngineFallback.Engine.EXO) {
         PlayerView(context).apply {
             player = exo
             useController = false
@@ -308,10 +314,21 @@ internal class NexusPlayback(
         } else vlc?.let { if (text) it.setSpuTrack(id) else it.setAudioTrack(id) }
     }
     fun setForeground(value: Boolean) {
+        if (released || foreground == value) return
         foreground = value
         waitingSince = System.currentTimeMillis()
-        exo?.playWhenReady = value && desiredPlay
-        vlc?.let { if (value && desiredPlay) it.play() else it.pause() }
+        if (!value) {
+            sample()
+            disposeEngines()
+            playing = false
+            buffering = false
+        } else if (error == null) {
+            policy = EngineFallback()
+            engine = policy.engine
+            primaryFailure = null
+            startExo()
+            surfaceRevision++
+        }
     }
     fun retry() {
         if (released) return
