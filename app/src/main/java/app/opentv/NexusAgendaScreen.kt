@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +28,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,8 +42,8 @@ import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
-private val AgendaGold = Color(0xFFE5C465)
-private val AgendaPanel = Color(0xFF171717)
+private val AgendaGold = NexusTheme.Gold
+private val AgendaPanel = NexusTheme.Surface
 
 /** A day's guide per channel, using the same authorized EPG endpoint as the live player. */
 @Composable
@@ -149,53 +151,69 @@ internal fun NexusAgendaScreen(
     }
     BackHandler(onBack = onBack)
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = AgendaGold, onPrimary = Color.Black, background = Color(0xFF080808), surface = AgendaPanel)) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF080808)).safeDrawingPadding().padding(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                NexusBrandMark(Modifier.size(32.dp))
-                Text("AGENDA", Modifier.padding(start = 12.dp).weight(1f), color = AgendaGold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text(SimpleDateFormat("EEEE, dd/MM", Locale.getDefault()).format(Date(dayStart * 1000)), color = Color.LightGray, fontSize = 12.sp)
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = AgendaGold) }
-            }
-            Row(Modifier.fillMaxSize().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(0.36f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(12.dp)).padding(10.dp)) {
-                    NexusSearchField(query, { query = it })
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Canais", fontSize = 11.sp) })
-                        FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("Favoritos", fontSize = 11.sp) })
-                    }
-                    Box {
-                        OutlinedButton(onClick = { categoryMenu = true }, modifier = Modifier.fillMaxWidth().height(38.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(categories.firstOrNull { it.id == categoryId }?.name ?: "Todas as categorias", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-                            DropdownMenuItem(text = { Text("Todas as categorias") }, onClick = { categoryId = null; categoryMenu = false })
-                            categories.forEach { category ->
-                                DropdownMenuItem(text = { Text(category.name) }, onClick = { categoryId = category.id; categoryMenu = false })
-                            }
-                        }
-                    }
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AgendaGold)
-                    if (channelError) Text("Não foi possível carregar os canais.", color = MaterialTheme.colorScheme.error)
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(channels, key = { it.id }) { item ->
-                            Row(Modifier.fillMaxWidth().background(if (selectedChannel?.id == item.id) Color(0xFF3A3019) else Color(0xFF202020), RoundedCornerShape(8.dp))
-                                .clickable { selectedChannel = item }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                NexusCatalogArtwork(item, Modifier.size(32.dp), contain = true)
-                                Text(item.title, Modifier.padding(start = 8.dp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
-                            }
-                        }
-                        if (more && !loading) item {
-                            TextButton(onClick = { page++ }) { Text("Carregar mais canais", color = AgendaGold) }
-                        }
-                    }
-                    if (channels.isEmpty() && !loading && !channelError) Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp)
+    MaterialTheme(colorScheme = darkColorScheme(primary = AgendaGold, onPrimary = Color.Black, background = NexusTheme.Background, surface = AgendaPanel)) {
+        Column(Modifier.fillMaxSize().background(NexusTheme.Background).safeDrawingPadding().padding(16.dp)) {
+            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                NexusBrandMark(Modifier.size(34.dp))
+                Text("AGENDA", Modifier.padding(start = 12.dp).weight(1f), color = AgendaGold, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text(SimpleDateFormat("EEEE, dd/MM", Locale.getDefault()).format(Date(dayStart * 1000)), color = Color.LightGray, fontSize = 13.sp)
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).border(1.dp, NexusTheme.LineStrong, RoundedCornerShape(50)).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.ArrowBack, "Voltar", tint = AgendaGold)
                 }
-                Column(Modifier.weight(0.64f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(12.dp)).padding(10.dp)) {
+            }
+            Row(Modifier.fillMaxSize().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Painel esquerdo mais largo e com menos cromo no topo: a lista de
+                // canais ocupa quase toda a altura e mostra vários itens de uma vez.
+                // Painel esquerdo igual ao do Ao Vivo: UMA única LazyColumn
+                // contendo busca, filtros e canais. Antes o painel era uma
+                // Column com cabeçalho fixo (busca + filtros + categorias,
+                // ~140dp) e uma LazyColumn aninhada com weight(1f) embaixo:
+                // em paisagem o painel tem só ~280dp, então a lista ficava
+                // com ~140dp de altura — 2 ou 3 canais visíveis — e cada
+                // gesto só andava 1 linha. Agora o cabeçalho rola junto com
+                // a lista, que ocupa o painel inteiro e rola livre, como no
+                // Ao Vivo.
+                LazyColumn(Modifier.weight(0.40f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(14.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                    item { NexusSearchField(query, { query = it }) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Canais", fontSize = 11.sp) })
+                            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("Favoritos", fontSize = 11.sp) })
+                        }
+                    }
+                    item {
+                        Box {
+                            OutlinedButton(onClick = { categoryMenu = true }, modifier = Modifier.fillMaxWidth().height(34.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text(categories.firstOrNull { it.id == categoryId }?.name ?: "Todas as categorias", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+                                DropdownMenuItem(text = { Text("Todas as categorias") }, onClick = { categoryId = null; categoryMenu = false })
+                                categories.forEach { category ->
+                                    DropdownMenuItem(text = { Text(category.name) }, onClick = { categoryId = category.id; categoryMenu = false })
+                                }
+                            }
+                        }
+                    }
+                    if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = AgendaGold) }
+                    if (channelError) item { Text("Não foi possível carregar os canais.", color = MaterialTheme.colorScheme.error) }
+                    items(channels, key = { it.id }) { item ->
+                        Row(Modifier.fillMaxWidth().background(if (selectedChannel?.id == item.id) NexusTheme.GoldSoft else Color(0xFF202020), RoundedCornerShape(10.dp))
+                            .border(1.dp, if (selectedChannel?.id == item.id) AgendaGold else Color.Transparent, RoundedCornerShape(10.dp))
+                            .clickable { selectedChannel = item }.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NexusCatalogArtwork(item, Modifier.size(28.dp), contain = true)
+                            Text(item.title, Modifier.padding(start = 8.dp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 15.sp)
+                        }
+                    }
+                    if (more && !loading) item {
+                        TextButton(onClick = { page++ }) { Text("Carregar mais canais", color = AgendaGold) }
+                    }
+                    if (channels.isEmpty() && !loading && !channelError) item { Text("Nenhum canal encontrado.", color = Color.LightGray, fontSize = 12.sp) }
+                }
+                Column(Modifier.weight(0.60f).fillMaxHeight().background(AgendaPanel, RoundedCornerShape(14.dp)).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.NotificationsActive, null, tint = AgendaGold, modifier = Modifier.size(18.dp))
-                        Text("  Meus programas", Modifier.weight(1f), color = AgendaGold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Aviso 5 min antes", color = Color.LightGray, fontSize = 10.sp)
+                        Icon(Icons.Default.NotificationsActive, null, tint = AgendaGold, modifier = Modifier.size(20.dp))
+                        Text("  Meus programas", Modifier.weight(1f), color = AgendaGold, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Aviso 5 min antes", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     val upcoming = saved.filter { it.end > now && !NexusContentPolicy.isAdult(it.channelName, it.title) }
                     if (upcoming.isEmpty()) Text("Favoritos aparecerão aqui.", color = Color.Gray, fontSize = 11.sp)
@@ -214,7 +232,7 @@ internal fun NexusAgendaScreen(
                     val channel = selectedChannel
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(channel?.title ?: "Escolha um canal", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(channel?.title ?: "Escolha um canal", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text("Programação de hoje", color = AgendaGold, fontSize = 11.sp)
                         }
                         if (channel != null) {
@@ -237,12 +255,13 @@ internal fun NexusAgendaScreen(
                                 NexusAgendaReminder(session.userId, it.id, it.title, programme.title, programme.start, programme.end)
                             }
                             val isSaved = reminder != null && saved.any { it.key == reminder.key }
-                            Row(Modifier.fillMaxWidth().background(if (programme.start <= now && programme.end > now) Color(0xFF3A3019) else Color(0xFF202020), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("${agendaTime(programme.start)}\n${agendaTime(programme.end)}", color = AgendaGold, fontSize = 11.sp, lineHeight = 15.sp)
+                            Row(Modifier.fillMaxWidth().background(if (programme.start <= now && programme.end > now) NexusTheme.GoldSoft else Color(0xFF202020), RoundedCornerShape(13.dp))
+                                .border(1.dp, if (programme.start <= now && programme.end > now) AgendaGold.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(13.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${agendaTime(programme.start)}\n${agendaTime(programme.end)}", color = AgendaGold, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(programme.title, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (programme.start <= now && programme.end > now) Text("NO AR", color = AgendaGold, fontSize = 10.sp)
+                                    Text(programme.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (programme.start <= now && programme.end > now) Text("NO AR", color = AgendaGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                                 }
                                 IconButton(onClick = {
                                     if (reminder != null) {
