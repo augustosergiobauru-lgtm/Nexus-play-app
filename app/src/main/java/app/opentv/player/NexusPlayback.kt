@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -106,7 +107,6 @@ internal class NexusPlayback(
         buffering = true
         waitingSince = System.currentTimeMillis()
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("NexusPlay/1.0 (Android)")
             .setAllowCrossProtocolRedirects(true)
         val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http)
         exo = ExoPlayer.Builder(context).setMediaSourceFactory(mediaSources).build().also { p ->
@@ -135,7 +135,13 @@ internal class NexusPlayback(
             })
             p.volume = volume
             p.setPlaybackSpeed(speed)
-            p.setMediaItem(MediaItem.fromUri(url))
+            val item = MediaItem.Builder().setUri(url).apply {
+                // Some authorized Xtream playlists label HLS streams as .m3u.
+                if (Uri.parse(url).path?.endsWith(".m3u", ignoreCase = true) == true) {
+                    setMimeType(MimeTypes.APPLICATION_M3U8)
+                }
+            }.build()
+            p.setMediaItem(item)
             if (!live && position > 0) p.seekTo(position)
             p.playWhenReady = desiredPlay && foreground
             p.prepare()
@@ -212,7 +218,6 @@ internal class NexusPlayback(
                 val media = Media(instance, Uri.parse(url))
                 try {
                     media.setHWDecoderEnabled(true, false)
-                    media.addOption(":http-user-agent=NexusPlay/1.0 (Android)")
                     p.media = media
                 } finally { media.release() }
                 // VLC must start to discover tracks before it can honour an initial pause.
