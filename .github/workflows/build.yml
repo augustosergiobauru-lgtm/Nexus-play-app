@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, nexus/auth-foundation]
+    branches: [main, nexus/auth-foundation, fix/premium-v3-fullscreen-20261210]
   pull_request:
   workflow_dispatch:
 
