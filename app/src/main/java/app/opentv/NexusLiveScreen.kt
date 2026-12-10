@@ -94,17 +94,20 @@ internal fun NexusLiveScreen(
     val nowSeconds = System.currentTimeMillis() / 1000
     val currentProgramme = programmes.firstOrNull { it.start <= nowSeconds && it.end > nowSeconds }
     val pastProgrammes = programmes.filter { it.archive && it.end <= nowSeconds && it.start >= nowSeconds - 7 * 86400 }
+    // Preserve the playback session and AndroidView when moving between preview, fullscreen and PiP.
+    val currentVideo by rememberUpdatedState(video)
+    val persistentVideo = remember { movableContentOf { currentVideo() } }
     val pipOwner = context.playbackActivity() as? MainActivity
     BackHandler(enabled = multiCount == 0 && !inPip) { if (expanded) onExpand() else onBack() }
     MaterialTheme(colorScheme = darkColorScheme(primary = LiveGold, onPrimary = Color.Black, surface = LivePanel, background = Color.Black)) {
         if (inPip) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) { video() }
+            Box(Modifier.fillMaxSize().background(Color.Black)) { persistentVideo() }
         } else if (multiCount > 0) {
             NexusMultiScreen(userId, multiSlots, channels, categories, categoryId, onCategory, more, onMore,
                 multiBusy, error, onPickMulti, onStopMulti)
         } else if (expanded) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                video()
+                persistentVideo()
                 IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.TopStart)) {
                     Icon(Icons.Default.ArrowBack, "Voltar ao mini player", tint = LiveGold)
                 }
@@ -206,7 +209,7 @@ internal fun NexusLiveScreen(
                         Text(clock, color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-                        video()
+                        persistentVideo()
                         if (title == null) Text("Selecione um canal", color = Color.Gray, fontSize = 12.sp)
                         if (title != null) IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.BottomEnd).size(36.dp).background(Color.Black.copy(alpha = .6f), RoundedCornerShape(8.dp))) {
                             Icon(Icons.Default.Fullscreen, "Tela cheia", tint = LiveGold, modifier = Modifier.size(20.dp))
